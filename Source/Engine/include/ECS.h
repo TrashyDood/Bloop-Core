@@ -20,66 +20,108 @@ namespace Engine
         template <typename T>
         using ComponentList = List<T>;
 
-        template <typename T>
+        template <typename TComponent>
         struct ComponentStorage
         {
-            ComponentList<T> instances;
+            ComponentList<TComponent> instances;
 
             template <typename... TArgs>
-            void AddInstance(TArgs&&... args) { instances.emplace_back(std::forward<TArgs>(args)...); }
+            void Add(TArgs&&... args) { instances.emplace_back(std::forward<TArgs>(args)...); }
+            void Add(TComponent &&newInstance) { instances.push_back(std::move(newInstance)); }
         };
 
-        template <typename... TComponents>
+        template <typename TDerived, typename... TComponents>
         class EntityArchetype : public ComponentStorage<TComponents>...
         {
-            using Archetype = EntityArchetype<TComponents...>;
-            std::size_t entityCount = 0;
+        public:
+            template <typename T>
+            static constexpr bool IsComponent = IsAnyOf<T, TComponents...>;
+            static constexpr std::size_t ComponentCount = sizeof...(TComponents);
 
-            template <typename... TComps>
-            void GetUnchecked(const EntityId entity, TComps *&...outComponent)
+        private:
+            using Archetype = TDerived;
+            std::size_t entityCount = 0;
+            Archetype &self = static_cast<Archetype &>(*this);
+
+        protected:
+            template <typename TComponent>
+            ComponentStorage<TComponent> &Storage() { return static_cast<ComponentStorage<TComponent> &>(*this); }
+
+            // Add a new instance to given component.
+            template <typename TComponent>
+            void AddInstance(TComponent &&newInstance)
             {
-                const auto index = static_cast<std::size_t>(entity);
-                ((outComponent = &static_cast<ComponentStorage<TComps> &>(*this).instances[index]), ...);
+                Storage<std::decay_t<TComponent>>().
+                    Add(std::forward<TComponent>(newInstance));
+            }
+
+            // Add a new default instance to given component.
+            template <typename TComponent, typename... TInitial>
+            void AddInstance()
+            {
+                if constexpr (!IsAnyOf<TComponent, TInitial...>)
+                    Storage<TComponent>().Add();
+            }
+
+            // Add a new instance to every component.
+            template <typename... TInitial>
+            void AddInstances(TInitial &&...newValues)
+            {
+                (AddInstance(std::forward<TInitial>(newValues)), ...);
+                (AddInstance<TComponents, TInitial...>(), ...);
+            }
+
+            // Gets all component instances associated with an entity.
+            template <typename... TComps>
+            void EntityComponents(const EntityId entity, TComps *&... outComponent)
+            { 
+                ((outComponent = &Instances<TComps>()[entity]), ...);
             }
 
         public:
-            static constexpr std::size_t ComponentTypeCount = sizeof...(TComponents);
-
+            template <typename TComponent>
+            ComponentList<TComponent> &Instances() { return Storage<TComponent>().instances; }
             [[nodiscard]]
             bool ValidEntity(const EntityId entity) const noexcept { return entity >= 0 && static_cast<std::size_t>(entity) < entityCount; }
-            template <typename T>
-            [[nodiscard]]
-            ComponentList<T> &GetComponentList() { return static_cast<ComponentStorage<T> &>(*this).instances; }
             [[nodiscard]]
             std::size_t Count() const noexcept { return entityCount; }
 
+            // Get desired components from a given entity id.
             template <typename... TComps>
             bool Get(const EntityId entity, TComps *&...outComponent)
             {
-                if (!ValidEntity(entity))
-                    return false;
+                if (!ValidEntity(entity)) return false;
 
-                GetUnchecked(entity, outComponent...);
+                EntityComponents(entity, outComponent...);
                 return true;
             }
 
-            EntityId Create() { return Create(TComponents{}...); }
-            EntityId Create(const TComponents &... component)
+            template <typename TComp>
+            TComp *Get(const EntityId entity)
             {
-                if (entityCount >= static_cast<std::size_t>(std::numeric_limits<EntityId>::max()))
-                    throw std::length_error("EntityArchetype has no available entity IDs");
+                if (!ValidEntity) return nullptr;
 
-                const auto entity = static_cast<EntityId>(entityCount);
-                (static_cast<ComponentStorage<TComponents> &>(*this).AddInstance(std::move(component)), ...);
+                TComp *result;
+                EntityComponents(entity, result);
+                return result;
+            }
 
-                ++entityCount;                
+            // Create a new entity with given components.
+            template <typename... TInitial>
+            EntityId Create(TInitial &&...initialValues)
+            {
+                const auto entity = entityCount;
+                AddInstances(std::forward<TInitial>(initialValues)...);
+                entityCount++;
                 return entity;
             }
 
-            EntityId Create(const std::function<void(Archetype &archetype, const EntityId)> &callback)
+            // Create a new entity with given components and initializer function callback.
+            template <typename... TComps, typename... TInitial>
+            EntityId CreateInit(void (*callback)(Archetype &, EntityId, TComps &...), TInitial &&...initialValues)
             {
-                const EntityId entity = Create();
-                callback(*this, entity);
+                const EntityId entity = Create(std::forward<TInitial>(initialValues)...);
+                callback(self, entity, Instances<TComps>()[entity]...);
                 return entity;
             }
         };

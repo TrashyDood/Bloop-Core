@@ -10,9 +10,9 @@ namespace Graphics
 {
     struct Vertex
     {
-        Vector3f position{};
-        Vector3f normal{};
-        Vector2f UV{};
+        Vec3f position{};
+        Vec3f normal{};
+        Vec2f UV{};
         Color4f color = Colors::White;
     };
 

@@ -19,9 +19,9 @@ namespace Graphics
     void CheckGLErrors();
 
     [[nodiscard]]
-    Matrix4f GetMatrix_Perspective(const float fieldOfView,
+    Mat4f GetMatrix_Perspective(const float fieldOfView,
         const float aspectRatio, const float nearPlane, const float farPlane);
     [[nodiscard]]
-    Matrix4f GetMatrix_Orthographic(const float orthographicSize,
+    Mat4f GetMatrix_Orthographic(const float orthographicSize,
         const float aspectRatio, const float nearPlane, const float farPlane);
 }

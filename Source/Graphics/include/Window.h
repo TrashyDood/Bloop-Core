@@ -79,8 +79,8 @@ namespace Graphics
             const Int32 top = static_cast<Int32>(static_cast<UInt64>(height) * (row + 1) / rows);
 
             Box2i rect;
-            rect.position = Vector2i{left, bottom};
-            rect.dimensions = Vector2i{right - left, top - bottom};
+            rect.position = Vec2i{left, bottom};
+            rect.dimensions = Vec2i{right - left, top - bottom};
             return rect;
         };
 

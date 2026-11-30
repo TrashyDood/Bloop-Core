@@ -21,8 +21,8 @@ void Graphics::ParseOBJFile(std::istream &stream, std::vector<std::string> &outN
     outSucceededCount = 0;
     outFailedCount = 0;
 
-    std::vector<Vector2f> uvs;
-    std::vector<Vector3f> positions, normals;
+    std::vector<Vec2f> uvs;
+    std::vector<Vec3f> positions, normals;
     std::string currentName;
     std::vector<Vertex> currentVertices;
     std::vector<UInt32> currentIndices;
@@ -83,19 +83,19 @@ void Graphics::ParseOBJFile(std::istream &stream, std::vector<std::string> &outN
 
         if (type == "v") // Read vertex position for current object
         {
-            Vector3f position;
+            Vec3f position;
             if (static_cast<bool>(lineStream >> position.x >> position.y >> position.z))
                 positions.push_back(position);
         }
         else if (type == "vt") // Read vertex texture coordinate/UV for current object
         {
-            Vector2f uv;
+            Vec2f uv;
             if (static_cast<bool>(lineStream >> uv.x >> uv.y))
                 uvs.push_back(uv);
         }
         else if (type == "vn") // Read vertex normal
         {
-            Vector3f normal;
+            Vec3f normal;
             if (static_cast<bool>(lineStream >> normal.x >> normal.y >> normal.z))
                 normals.push_back(normal);
         }

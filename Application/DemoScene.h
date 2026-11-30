@@ -19,13 +19,13 @@
 
 #include "AssetResourceManager.h"
 
-struct Camera
+struct CameraComp
 {
     float nearPlane = 0.1f,
         farPlane = 100.f,
         fov = 90.f;
 
-    Matrix4f ProjectionMatrix(const float aspect) const
+    Mat4f ProjectionMatrix(const float aspect) const
     {
         return Graphics::GetMatrix_Perspective(
             fov,
@@ -35,28 +35,46 @@ struct Camera
     }
 };
 
-struct Transform
+struct TransformComp
 {
-    Vector3f position, scale;
-    Quaternion rotation;
+    Vec3f position = Vec3f::zero, scale = Vec3f::one;
+    Quatf rotation = Quatf::identity;
 
-    Matrix4f GetTransformMatrix() const
+    Mat4f GetTransformMatrix() const
     {
-        return Matrices::GetMatrix_Transform(position, Matrices::GetMatrix_Rotation(rotation));
+        return Mat4f::Transform(position, rotation, scale);
     }
 
-    Matrix4f GetLookMatrix() const
+    Mat4f GetLookMatrix() const
     {
-        const Matrix4f transform = GetTransformMatrix();
-        return Matrices::GetMatrix_Look(position,
-            Matrices::TransformVector(transform, Vectors::v3fForward),
-            Matrices::TransformVector(transform, Vectors::v3fUp));
+        const Mat4f transform = GetTransformMatrix();
+        return Mat4f::LookAt(
+            position, position + transform.TransformVector(Vec3f::forward), transform.TransformVector(Vec3f::up));
     }
 
-    void LookAt(const Vector3f &target = Vectors::v3fZero) { rotation = Quaternions::LookAt(target - position); }
+    void LookAt(const Vec3f &target = Vec3f::zero) { rotation = Quatf::LookAt(target, position, Vec3f::up); }
 };
 
-struct TransformMatrix { Matrix4f value{1.f}; };
+struct TransformMatrixComp { Mat4f value{1.f}; };
+
+struct TextureComp { std::string textureName = "test"; };
+
+struct MeshComp { std::string meshName = "bunny/bunny"; };
+
+struct TagComp { std::string tag = "tag"; };
+
+struct PlayerComp
+{
+    void UpdateMove(TransformComp &transformComp, const float deltaTime, Engine::InputHandler &input)
+    {
+        Vec3f moveInput{};
+        input.GetAxis2(Input::KeyCode::D, Input::KeyCode::A,
+            Input::KeyCode::W, Input::KeyCode::S,
+            moveInput.x, moveInput.z);
+
+        transformComp.position += moveInput * deltaTime * 5.f;
+    }
+};
 
 class DemoSceneLayer : public Application::Layer
 {
@@ -90,22 +108,24 @@ private:
     void BindInput();
     void StartLoadingAssets();
 
-    template <typename... TComps>
-    class SceneEntityArchetype : public Engine::ECSArchetypes::EntityArchetype<Transform, TransformMatrix, TComps...>
+    template <typename... TComponents>
+    class SceneEntityType : public Engine::ECSArchetypes::EntityArchetype<SceneEntityType<TComponents...>, TagComp, TransformComp, TransformMatrixComp, TComponents...>
     {
-        template <typename TArchetype>
-        void UpdateTransformMatrices(TArchetype &archetype)
-        {
-            auto &transforms = archetype.template GetComponents<Transform>();
-            auto &matrices = archetype.template GetComponents<TransformMatrix>();
+    public:
+        using Base = typename SceneEntityType::EntityArchetype;
 
-            for (std::size_t index = 0; index < archetype.Count(); ++index)
+        void UpdateTransformMatrices()
+        {
+            auto &transforms = Base::template Instances<TransformComp>();
+            auto &matrices = Base::template Instances<TransformMatrixComp>();
+
+            for (std::size_t index = 0; index < Base::Count(); ++index)
                 matrices[index].value = transforms[index].GetTransformMatrix();
         }
     };
 
-    SceneEntityArchetype<> sceneObjects;
-    SceneEntityArchetype<Camera> sceneCameras;
+    SceneEntityType<PlayerComp, MeshComp> sceneObjects;
+    SceneEntityType<CameraComp> sceneCameras;
 
     Int32 DrawScene(const Application::Time &time);
     Int32 DrawGUI(const Application::Time &time);

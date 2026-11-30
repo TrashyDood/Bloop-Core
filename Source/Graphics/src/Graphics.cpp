@@ -16,13 +16,13 @@ void Graphics::CheckGLErrors()
         LOG_ERROR("OpenGL error: 0x%X\n", error);
 }
 
-Matrix4f Graphics::GetMatrix_Perspective(const float fieldOfView,
+Mat4f Graphics::GetMatrix_Perspective(const float fieldOfView,
     const float aspectRatio, const float nearPlane, const float farPlane)
 {
     return glm::perspective(glm::radians(fieldOfView), aspectRatio, nearPlane, farPlane);
 }
 
-Matrix4f Graphics::GetMatrix_Orthographic(const float orthographicSize,
+Mat4f Graphics::GetMatrix_Orthographic(const float orthographicSize,
     const float aspectRatio, const float nearPlane, const float farPlane)
 {
     const float halfHeight = orthographicSize * 0.5f;

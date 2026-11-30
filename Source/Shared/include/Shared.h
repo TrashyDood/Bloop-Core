@@ -5,74 +5,56 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
-#include <regex>
-#include <stdexcept>
-#include <memory>
-#include <string>
-#include <vector>
 
-#include <glm/glm.hpp>
-#include <glm/gtc/quaternion.hpp>
+#include "Vector.h"
+#include "Matrix.h"
+#include "Quaternion.h"
+#include "Box.h"
 
 #define SMALL_NUMBER    1e-6f
 #define BIG_NUMBER      1e+6f
 
 using namespace std::chrono_literals;
 
-using Vector2f =        glm::vec2;
-using Vector3f =        glm::vec3;
-using Vector4f =        glm::vec4;
-
-using Vector2i =        glm::ivec2;
-using Vector3i =        glm::ivec3;
-using Vector4i =        glm::ivec4;
-
-using Color3f =         Vector3f;
-using Color4f =         Vector4f;
-
-using Matrix3f =        glm::mat3;
-using Matrix4f =        glm::mat4;
-
-using Quaternion =     glm::quat;
-
-using Int8 =            std::int8_t;
-using Int16 =           std::int16_t;
-using Int32 =           std::int32_t;
-using Int64 =           std::int64_t;
-using UInt8 =           std::uint8_t;
-using UInt16 =          std::uint16_t;
-using UInt32 =          std::uint32_t;
-using UInt64 =          std::uint64_t;
-
-using TimeDuration =    std::chrono::duration<double>;
-
-template <glm::length_t TLength, typename T>
-struct Box
-{
-    glm::vec<TLength, T> position,
-        dimensions;
-
-    Box() = default;
-
-    [[nodiscard]] T Area() const noexcept { return dimensions.x * dimensions.y; }
-    [[nodiscard]] T Width() const noexcept { return dimensions.x; }
-    [[nodiscard]] T Height() const noexcept { return dimensions.y; }
-    [[nodiscard]] T Size() const noexcept { return static_cast<T>(glm::length(glm::vec<TLength, float>(dimensions))); }
-    [[nodiscard]] T X() const noexcept { return position.x; }
-    [[nodiscard]] T Y() const noexcept { return position.y; }
-    [[nodiscard]] glm::vec<TLength, T> Center() const noexcept
-    {
-        return position + dimensions / static_cast<T>(2);
-    }
-};
-
-using Box2i = Box<2, Int32>;
-using Box2f = Box<2, float>;
-using Box3i = Box<3, Int32>;
-using Box3f = Box<3, float>;
+using Int8          = std::int8_t;
+using Int16         = std::int16_t;
+using Int32         = std::int32_t;
+using Int64         = std::int64_t;
+using UInt8         = std::uint8_t;
+using UInt16        = std::uint16_t;
+using UInt32        = std::uint32_t;
+using UInt64        = std::uint64_t;
+using Vec2f         = Vector<2, float>;
+using Vec3f         = Vector<3, float>;
+using Vec4f         = Vector<4, float>;
+using Vec2i         = Vector<2, Int32>;
+using Vec3i         = Vector<3, Int32>;
+using Vec4i         = Vector<4, Int32>;
+using Box2i         = Box<2, Int32>;
+using Box2f         = Box<2, float>;
+using Box3i         = Box<3, Int32>;
+using Box3f         = Box<3, float>;
+using Color3f       = Vec3f;
+using Color4f       = Vec4f;
+using Mat3f         = Matrix<3, 3, float>;
+using Mat4f         = Matrix<4, 4, float>;
+using Quatf         = Quaternion<float>;
+using TimeDuration  = std::chrono::duration<float>;
 
 // Measured in hertz (Hz), which is cycles per second.
-inline constexpr TimeDuration GetFrequency(const double frequency) { return 1.0s / frequency; }
+inline constexpr TimeDuration GetFrequency(const float frequency) { return 1.0s / frequency; }
+
+template <typename T, typename... TTypes>
+static constexpr bool IsAnyOf = (std::is_same_v<T, std::decay_t<TTypes>> || ...);
+
+template <typename... TTypes>
+struct TypeList {};
+
+template <typename TSubset, typename TSuperset>
+static constexpr bool AllAreAnyOf = false;
+
+template <typename... TSubset, typename... TSuperset>
+static constexpr bool AllAreAnyOf<TypeList<TSubset...>, TypeList<TSuperset...>> = (IsAnyOf<TSubset, TSuperset...> && ...);
 
 namespace Colors
 {
@@ -88,53 +70,4 @@ namespace Colors
     inline constexpr Color4f Orange         {1.f, 0.5f, 0.f, 1.f};
     inline constexpr Color4f Purple         {0.5f, 0.f, 0.5f, 1.f};
     inline constexpr Color4f Transparent    {0.f, 0.f, 0.f, 0.f};
-}
-
-namespace Vectors
-{
-    inline constexpr Vector3f v3fZero       {0.f, 0.f, 0.f};
-    inline constexpr Vector3f v3fOne        {1.f, 1.f, 1.f};
-    inline constexpr Vector3f v3fUp         {0.f, 1.f, 0.f};
-    inline constexpr Vector3f v3fDown       {0.f, -1.f, 0.f};
-    inline constexpr Vector3f v3fLeft       {-1.f, 0.f, 0.f};
-    inline constexpr Vector3f v3fRight      {1.f, 0.f, 0.f};
-    inline constexpr Vector3f v3fForward    {0.f, 0.f, -1.f};
-    inline constexpr Vector3f v3fBackward   {0.f, 0.f, 1.f};
-
-    inline constexpr Vector4f v4fZero       {0.f, 0.f, 0.f, 0.f};
-    inline constexpr Vector4f v4fOne        {1.f, 1.f, 1.f, 1.f};
-    inline constexpr Vector4f v4fUp         {0.f, 1.f, 0.f, 0.f};
-    inline constexpr Vector4f v4fDown       {0.f, -1.f, 0.f, 0.f};
-    inline constexpr Vector4f v4fLeft       {-1.f, 0.f, 0.f, 0.f};
-    inline constexpr Vector4f v4fRight      {1.f, 0.f, 0.f, 0.f};
-    inline constexpr Vector4f v4fForward    {0.f, 0.f, -1.f, 0.f};
-}
-
-namespace Quaternions
-{
-    inline constexpr Quaternion qfIdentity{1.f, 0.f, 0.f, 0.f};
-
-    inline Quaternion LookAt(const Vector3f &direction, const Vector3f &up = Vectors::v3fUp) { return glm::quatLookAt(glm::normalize(direction), up); }
-}
-
-namespace Matrices
-{
-    [[nodiscard]]
-    Matrix4f GetMatrix_Transform(const Vector3f &position, const Vector3f &scale, const Matrix4f &rotationMatrix);
-    [[nodiscard]]
-    Matrix4f GetMatrix_Transform(const Vector3f &position, const Matrix4f &rotationMatrix);
-    [[nodiscard]]
-    Matrix4f GetMatrix_Look(const Vector3f &position, const Vector3f &forward, const Vector3f &up);
-    [[nodiscard]]
-    Matrix4f GetMatrix_Rotation(const Quaternion &rotation);
-
-    [[nodiscard]]
-    Vector3f TransformVector(const Matrix4f &transformMatrix, const Vector3f &vector);
-    [[nodiscard]]
-    Vector3f TransformPoint(const Matrix4f &transformMatrix, const Vector3f &point);
-
-    [[nodiscard]] Vector3f GetPosition(const Matrix4f &transformMatrix);
-    [[nodiscard]] Vector3f GetScale(const Matrix4f &transformMatrix);
-    [[nodiscard]] Quaternion GetRotation(const Matrix4f &transformMatrix);
-    [[nodiscard]] Vector3f GetEulerRotation(const Matrix4f &transformMatrix);
 }

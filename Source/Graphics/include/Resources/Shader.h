@@ -91,13 +91,13 @@ namespace Graphics
                 return SetUniform(name, value, glUniform1i);
             else if constexpr (std::is_same_v<T, float>)
                 return SetUniform(name, value, glUniform1f);
-            else if constexpr (std::is_same_v<T, Vector2f>)
+            else if constexpr (std::is_same_v<T, Vec2f>)
                 return SetUniform(name, value, glUniform2fv);
-            else if constexpr (std::is_same_v<T, Vector3f>)
+            else if constexpr (std::is_same_v<T, Vec3f>)
                 return SetUniform(name, value, glUniform3fv);
-            else if constexpr (std::is_same_v<T, Vector4f>)
+            else if constexpr (std::is_same_v<T, Vec4f>)
                 return SetUniform(name, value, glUniform4fv);
-            else if constexpr (std::is_same_v<T, Matrix4f>)
+            else if constexpr (std::is_same_v<T, Mat4f>)
                 return SetUniform(name, value, glUniformMatrix4fv);
 
             return false;
@@ -122,7 +122,7 @@ namespace Graphics
             if (!GetUniformHandle(name, location))
                 return false;
 
-            if constexpr (std::is_same_v<T, Matrix4f>)
+            if constexpr (std::is_same_v<T, Mat4f>)
                 function(location, 1, GL_FALSE, glm::value_ptr(value));
             else if constexpr (std::is_integral_v<T>)
                 function(location, value);
