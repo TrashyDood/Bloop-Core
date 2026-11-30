@@ -109,18 +109,23 @@ private:
     void StartLoadingAssets();
 
     template <typename... TComponents>
-    class SceneEntityType : public Engine::ECSArchetypes::EntityArchetype<SceneEntityType<TComponents...>, TagComp, TransformComp, TransformMatrixComp, TComponents...>
+    class SceneEntityType : public Engine::EntityArchetype<true, TagComp, TransformComp, TransformMatrixComp, TComponents...>
     {
     public:
         using Base = typename SceneEntityType::EntityArchetype;
 
         void UpdateTransformMatrices()
         {
-            auto &transforms = Base::template Instances<TransformComp>();
-            auto &matrices = Base::template Instances<TransformMatrixComp>();
+            auto &transforms = Base::template GetInstances<TransformComp>();
+            auto &matrices = Base::template GetInstances<TransformMatrixComp>();
 
-            for (std::size_t index = 0; index < Base::Count(); ++index)
-                matrices[index].value = transforms[index].GetTransformMatrix();
+            for (std::size_t entityId = 0; entityId < Base::Count(); ++entityId)
+            {
+                TransformComp *transform;
+                TransformMatrixComp *matrix;
+                if (Base::Get(entityId, transform, matrix))
+                    matrix->value = transform->GetTransformMatrix();
+            }
         }
     };
 

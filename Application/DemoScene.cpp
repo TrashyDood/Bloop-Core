@@ -125,11 +125,11 @@ void DemoSceneLayer::StartLoadingAssets()
 
 Int32 DemoSceneLayer::Update(const Application::Time &time)
 {
-    for (size_t i = 0; i < sceneObjects.Count(); i++)
+    for (size_t entity = 0; entity < sceneObjects.Count(); entity++)
     {
         PlayerComp *playerComp;
         TransformComp *transformComp;
-        sceneObjects.Get(i, playerComp, transformComp);
+        sceneObjects.Get(entity, playerComp, transformComp);
         playerComp->UpdateMove(*transformComp, time.deltaTime, inputHandler);
     }
 
@@ -151,8 +151,8 @@ Int32 DemoSceneLayer::DrawScene(const Application::Time &time)
         activeTexture->Bind(GL_TEXTURE0);
         activeShader->SetUniformValue("textureSampler", Int32{0});
 
-        const auto &cameras = sceneCameras.Instances<CameraComp>();
-        const auto &cameraTransforms = sceneCameras.Instances<TransformComp>();
+        const auto &cameras = sceneCameras.GetInstances<CameraComp>();
+        const auto &cameraTransforms = sceneCameras.GetInstances<TransformComp>();
 
         windowHost.RenderViewports(static_cast<UInt32>(cameras.size()),
             [&](const Graphics::Window::Viewport &viewport)
