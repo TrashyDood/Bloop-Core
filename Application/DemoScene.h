@@ -109,25 +109,19 @@ private:
     void StartLoadingAssets();
 
     template <typename... TComponents>
-    class SceneEntityType : public Engine::EntityArchetype<true, TagComp, TransformComp, TransformMatrixComp, TComponents...>
+    class SceneEntityType : public Engine::EntityArchetype<TagComp, TransformComp, TransformMatrixComp, TComponents...>
     {
     public:
         using Base = typename SceneEntityType::EntityArchetype;
 
-        void UpdateTransformMatrices()
-        {
-            auto &transforms = Base::template GetInstances<TransformComp>();
-            auto &matrices = Base::template GetInstances<TransformMatrixComp>();
-
-            for (std::size_t entityId = 0; entityId < Base::Count(); ++entityId)
-            {
-                TransformComp *transform;
-                TransformMatrixComp *matrix;
-                if (Base::Get(entityId, transform, matrix))
-                    matrix->value = transform->GetTransformMatrix();
-            }
-        }
     };
+
+    using EntityType = Engine::EntityArchetype<TransformComp, TransformMatrixComp, CameraComp, TagComp, MeshComp, TextureComp, PlayerComp>;
+    template <typename... TComponents>
+    using SceneEntity = Engine::Entity<EntityType, TransformComp, TransformMatrixComp, TComponents...>;
+    
+    using PlayerEntity = SceneEntity<PlayerComp, MeshComp>;
+    using CameraEntity = SceneEntity<CameraComp>;
 
     SceneEntityType<PlayerComp, MeshComp> sceneObjects;
     SceneEntityType<CameraComp> sceneCameras;

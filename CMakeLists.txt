@@ -18,8 +18,17 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(tomlplusplus)
 
+include(FetchContent)
+FetchContent_Declare(
+    span
+    GIT_REPOSITORY https://github.com/tcbrindle/span.git
+    GIT_TAG        master
+)
+FetchContent_MakeAvailable(span)
+
 find_package(glm CONFIG REQUIRED)
 
+# TOOLS
 file(GLOB TOOLS_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/Tools/src/*.cpp"
 )
@@ -32,7 +41,9 @@ target_compile_definitions(Tools PUBLIC LOGGING_ENABLED)
 if(WIN32)
     target_link_libraries(Tools PUBLIC winmm)
 endif()
+# /TOOLS
 
+# SHARED
 file(GLOB SHARED_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/Shared/src/*.cpp"
 )
@@ -40,8 +51,10 @@ add_library(Shared STATIC ${SHARED_SOURCES})
 target_include_directories(Shared PUBLIC
     Source/Shared/include
 )
-target_link_libraries(Shared PUBLIC Tools glm::glm)
+target_link_libraries(Shared PUBLIC Tools glm::glm span)
+# /SHARED
 
+# ENGINE
 if(BUILD_ENGINE)
     file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine/src/*.cpp"
@@ -54,7 +67,9 @@ if(BUILD_ENGINE)
         ENGINE_ENABLED
     )
 endif()
+#/ENGINE
 
+# GRAPHICS
 if(BUILD_GRAPHICS)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(GLFW REQUIRED glfw3)
@@ -131,7 +146,9 @@ if(BUILD_GRAPHICS)
         target_link_libraries(ImGui PUBLIC Graphics)
     endif()
 endif()
+# /GRAPHICS
 
+# DEMO
 if(BUILD_ENGINE AND BUILD_GRAPHICS)
     add_executable(EngineDemo
         Application/main.cpp
@@ -149,4 +166,4 @@ if(BUILD_ENGINE AND BUILD_GRAPHICS)
         target_link_options(EngineDemo PRIVATE -static -static-libgcc -static-libstdc++)
     endif()
 endif()
-
+# /DEMO

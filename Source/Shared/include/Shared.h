@@ -44,19 +44,18 @@ using TimeDuration  = std::chrono::duration<float>;
 // Measured in hertz (Hz), which is cycles per second.
 inline constexpr TimeDuration GetFrequency(const float frequency) { return 1.0s / frequency; }
 
-// Compares a type against a set of types during compile-time.
-template <typename T, typename... TTypes>
-static constexpr bool IsAnyOf = (std::is_same_v<T, std::decay_t<TTypes>> || ...);
+template <typename TIterator>
+class IteratorRange
+{
+    TIterator firstIterator;
+    TIterator lastIterator;
 
-template <typename... TTypes>
-struct TypeList {};
+public:
+    IteratorRange(TIterator first, TIterator last) : firstIterator(first), lastIterator(last) { }
 
-template <typename TSubset, typename TSuperset>
-static constexpr bool AllAreAnyOf = false;
-
-// Compares two sets of types during compile-time.
-template <typename... TSubset, typename... TSuperset>
-static constexpr bool AllAreAnyOf<TypeList<TSubset...>, TypeList<TSuperset...>> = (IsAnyOf<TSubset, TSuperset...> && ...);
+    TIterator begin() const { return firstIterator; }
+    TIterator end() const { return lastIterator; }
+};
 
 namespace Colors
 {

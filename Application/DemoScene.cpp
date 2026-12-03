@@ -125,17 +125,6 @@ void DemoSceneLayer::StartLoadingAssets()
 
 Int32 DemoSceneLayer::Update(const Application::Time &time)
 {
-    for (size_t entity = 0; entity < sceneObjects.Count(); entity++)
-    {
-        PlayerComp *playerComp;
-        TransformComp *transformComp;
-        sceneObjects.Get(entity, playerComp, transformComp);
-        playerComp->UpdateMove(*transformComp, time.deltaTime, inputHandler);
-    }
-
-    sceneCameras.UpdateTransformMatrices();
-    sceneObjects.UpdateTransformMatrices();
-
     return EXIT_SUCCESS;
 }
 
@@ -151,24 +140,37 @@ Int32 DemoSceneLayer::DrawScene(const Application::Time &time)
         activeTexture->Bind(GL_TEXTURE0);
         activeShader->SetUniformValue("textureSampler", Int32{0});
 
-        const auto &cameras = sceneCameras.GetInstances<CameraComp>();
-        const auto &cameraTransforms = sceneCameras.GetInstances<TransformComp>();
+        auto &cameras = sceneCameras.GetStorage<CameraComp>();
+        auto &cameraTransforms = sceneCameras.GetStorage<TransformComp>();
 
-        windowHost.RenderViewports(static_cast<UInt32>(cameras.size()),
+        windowHost.RenderViewports(static_cast<UInt32>(cameras.Count()),
             [&](const Graphics::Window::Viewport &viewport)
             {
-                activeShader->SetUniformValue("projectionMatrix", cameras[viewport.index].ProjectionMatrix(viewport.aspectRatio));
-                activeShader->SetUniformValue("viewMatrix", cameraTransforms[viewport.index].GetLookMatrix());
-
-                for (size_t i = 0; i < sceneObjects.Count(); i++)
+                for (auto &transform : sceneObjects.GetStorage<TransformComp>().Instances())
                 {
-                    TransformComp *transformComp;
-                    MeshComp *meshComp;
-                    sceneObjects.Get(i, transformComp, meshComp);
+                    activeShader->SetUniformValue("projectionMatrix", cameras[viewport.index]->ProjectionMatrix(viewport.aspectRatio));
+                    activeShader->SetUniformValue("viewMatrix", cameraTransforms[viewport.index]->GetLookMatrix());
+                    activeShader->SetUniformValue("modelMatrix", transform.GetTransformMatrix());
 
-                    activeShader->SetUniformValue("modelMatrix", transformComp->GetTransformMatrix());
-                    (assetManager.GetResourceByName<Graphics::Mesh>(meshComp->meshName))->Draw();
+                    *cameraTransforms[viewport.index] = TransformComp{Vec3f(5, 10, -5),
+                        Vec3f::one,
+                        Quatf::LookAt(Vec3f::zero, Vec3f(5, 10, -5), Vec3f::up)};
+
+                    mesh->Draw();
                 }
+
+                // activeShader->SetUniformValue("projectionMatrix", cameras[viewport.index]->ProjectionMatrix(viewport.aspectRatio));
+                // activeShader->SetUniformValue("viewMatrix", cameraTransforms[viewport.index]->GetLookMatrix());
+
+                // for (size_t i = 0; i < sceneObjects.Count(); i++)
+                // {
+                //     TransformComp *transformComp;
+                //     MeshComp *meshComp;
+                //     sceneObjects.GetComponents(i, transformComp, meshComp);
+
+                //     activeShader->SetUniformValue("modelMatrix", transformComp->GetTransformMatrix());
+                //     (assetManager.GetResourceByName<Graphics::Mesh>(meshComp->meshName))->Draw();
+                // }
             });
     }
 
