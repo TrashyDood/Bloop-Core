@@ -108,23 +108,17 @@ private:
     void BindInput();
     void StartLoadingAssets();
 
+    using EntityContainer = Engine::EntityContainer<
+        TransformComp, TransformMatrixComp,
+        CameraComp, TagComp, MeshComp, TextureComp, PlayerComp>;
+        
     template <typename... TComponents>
-    class SceneEntityType : public Engine::EntityArchetype<TagComp, TransformComp, TransformMatrixComp, TComponents...>
-    {
-    public:
-        using Base = typename SceneEntityType::EntityArchetype;
-
-    };
-
-    using EntityType = Engine::EntityArchetype<TransformComp, TransformMatrixComp, CameraComp, TagComp, MeshComp, TextureComp, PlayerComp>;
-    template <typename... TComponents>
-    using SceneEntity = Engine::Entity<EntityType, TransformComp, TransformMatrixComp, TComponents...>;
+    using SceneEntity = Engine::Entity<EntityContainer, TransformComp, TransformMatrixComp, TComponents...>;
     
     using PlayerEntity = SceneEntity<PlayerComp, MeshComp>;
     using CameraEntity = SceneEntity<CameraComp>;
 
-    SceneEntityType<PlayerComp, MeshComp> sceneObjects;
-    SceneEntityType<CameraComp> sceneCameras;
+    EntityContainer entities;
 
     Int32 DrawScene(const Application::Time &time);
     Int32 DrawGUI(const Application::Time &time);

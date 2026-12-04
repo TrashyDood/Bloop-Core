@@ -10,59 +10,54 @@
 #include <vector>
 #include <functional>
 
-#define INVALID_INDEX -1
+#define INVALID_INDEX std::numeric_limits<std::size_t>::max()
 
 namespace Engine
 {
-    using EntityId = Int32;
+    using EntityId = std::size_t;
 
     template <typename T>
     using List = std::vector<T>;
 
-    template <typename TDerived, typename... TComponents>
-    class BaseEntityArchetype;
-
+    // A container for a single component type, which stores instances of the component and the entities they belong to.
     template <typename TComponent>
-    class ComponentStorage
+    struct ComponentContainer
     {
-        mutable List<TComponent> instances{};
-        mutable List<EntityId> instanceToEntity{};
-        mutable List<std::size_t> entityToInstance{};
+        mutable List<TComponent> instances{}; // What instances of the component type exist.
+        mutable List<EntityId> entities{}; // What entites the instances belong to.
+        mutable List<std::size_t> entityLookup{}; // Maps entity IDs to instance indices in the instances list.
 
-        template <typename TDerived, typename... TComponents>
-        friend class BaseEntityArchetype;
+        auto Instances() const { return IteratorRange(instances.begin(), instances.end()); }
+        auto Entities() const { return IteratorRange(entities.begin(), entities.end()); }
 
-        void AddEntity() { entityToInstance.push_back(INVALID_INDEX); }
-        void AddInstance(const EntityId entityId, TComponent &&newInstance)
+        std::size_t Count() const noexcept { return instances.size(); }
+        std::size_t EntityCount() const noexcept { return entities.size(); }
+
+        std::size_t GetInstanceIndex(const EntityId entityId) const noexcept { return entityLookup[entityId]; }
+        EntityId GetEntityId(const std::size_t instanceIndex) const noexcept { return entities[instanceIndex]; }
+
+        TComponent *GetInstance(const EntityId entityId) const { return &instances[GetInstanceIndex(entityId)]; }
+
+        bool ValidEntity(const EntityId entityId) const noexcept
         {
-            entityToInstance[entityId] = instances.size();
-            instances.push_back(std::move(newInstance));
-            instanceToEntity.push_back(entityId);
+            return entityId < entityLookup.size() &&
+                entityLookup[entityId] < instances.size();
         }
 
-    public:
-        [[nodiscard]] auto Instances() const { return IteratorRange(instances.begin(), instances.end()); }
-        [[nodiscard]] auto Entities() const { return IteratorRange(instanceToEntity.begin(), instanceToEntity.end()); }
-        [[nodiscard]] auto EntityToInstanceIndices() const { return IteratorRange(entityToInstance.begin(), entityToInstance.end()); }
-
-        [[nodiscard]] std::size_t Count() const noexcept { return instances.size(); }
-        [[nodiscard]] std::size_t GetInstanceIndex(const EntityId entityId) const noexcept { return entityToInstance[entityId]; }
-        [[nodiscard]] EntityId GetEntityId(const std::size_t instanceIndex) const noexcept { return instanceToEntity[instanceIndex]; }
-
-        [[nodiscard]] TComponent *operator[](const EntityId entityId) const { return &instances[entityToInstance[entityId]]; }
-
-        [[nodiscard]] bool HasInstance(const EntityId entityId) const noexcept
-        { 
-            return entityId >= 0 &&
-                entityId < entityToInstance.size() &&
-                entityToInstance[entityId] != INVALID_INDEX;
+        void AddEntity() { entityLookup.emplace_back(INVALID_INDEX); }
+        void AddInstance(const EntityId entityId, TComponent &&newInstance)
+        {
+            entityLookup[entityId] = instances.size();
+            instances.push_back(std::move(newInstance));
+            entities.emplace_back(entityId);
         }
     };
 
-    template <typename TDerived, typename... TComponents> // TDerived = CRTP for whatever class inherits this, TAligned if the number of component instances for types should be the same.
-    class BaseEntityArchetype : ComponentStorage<TComponents>...
+    // A container for multiple component types, which stores instances of the components and the entities they belong to.
+    template <typename TDerived, typename... TComponents>
+    class BaseEntityContainer : ComponentContainer<TComponents>...
     {
-        static_assert(sizeof...(TComponents) > 0, "Entity archetype must have at least one component type.");
+        static_assert(sizeof...(TComponents) > 0, "Entity container must have at least one component type.");
 
     public:
         static constexpr std::size_t ComponentCount = sizeof...(TComponents);
@@ -76,43 +71,53 @@ namespace Engine
             sizeof...(TComps) <= sizeof...(TComponents));
 
     private:
-        using Archetype = TDerived;
-        Archetype &self = static_cast<Archetype &>(*this);
+        template <typename T>
+        using RequireComponent = std::enable_if_t<ValidComponent<T>>;
+
+        using EntityContainerType = TDerived;
+        EntityContainerType &self = static_cast<EntityContainerType &>(*this);
         std::size_t entityCount = 0;
 
         template <typename TComponent>
         [[nodiscard]]
-        ComponentStorage<TComponent> &Storage() { return static_cast<ComponentStorage<std::decay_t<TComponent>> &>(*this); }
-
+        ComponentContainer<TComponent> &Container() { return static_cast<ComponentContainer<std::decay_t<TComponent>> &>(*this); }
         template <typename TComponent>
-        void AddInstance(TComponent &&newInstance) { Storage<TComponent>().AddInstance(entityCount, std::forward<TComponent>(newInstance)); }
-
-        template <typename TComponent>
-        void AddEntity() { Storage<TComponent>().AddEntity(); }
+        [[nodiscard]]
+        const ComponentContainer<TComponent> &Container() const { return static_cast<const ComponentContainer<std::decay_t<TComponent>> &>(*this); }
 
         template <typename... TComps>
         void AddInstances(TComps &&... initialValues)
-        { 
-            (AddEntity<TComponents>(), ...); // Add new entities.
-            (AddInstance(std::forward<TComps>(initialValues)), ...); // Add new instances for the given components.
+        {
+            (Container<TComponents>().AddEntity(), ...);
+            (Container<TComps>().AddInstance(entityCount, std::forward<TComps>(initialValues)), ...);
         }
 
     public:
         [[nodiscard]]
-        std::size_t Count() const noexcept { return entityCount; }
+        std::size_t EntityCount() const noexcept { return entityCount; }
         template <typename TComponent, typename = std::enable_if_t<ValidComponent<TComponent>>>
         [[nodiscard]]
-        const ComponentStorage<TComponent> &GetStorage() const { return static_cast<const ComponentStorage<std::decay_t<TComponent>> &>(*this); }
+        std::size_t EntityCount() const noexcept { return Container<TComponent>().EntityCount(); }
+        template <typename TComponent, typename = std::enable_if_t<ValidComponent<TComponent>>>
+        [[nodiscard]]
+        std::size_t InstanceCount() const noexcept { return Container<TComponent>().Count(); }
+
+        template <typename TComponent, typename = std::enable_if_t<ValidComponent<TComponent>>>
+        [[nodiscard]]
+        ComponentContainer<std::decay_t<TComponent>> &GetContainer() { return Container<TComponent>(); }
+
+        template <typename TComponent, typename = std::enable_if_t<ValidComponent<TComponent>>>
+        [[nodiscard]]
+        const ComponentContainer<std::decay_t<TComponent>> &GetContainer() const { return Container<TComponent>(); }
 
         template <typename TComponent>
         [[nodiscard]]
-        bool HasComponent(const EntityId entityId) const noexcept { return GetStorage<TComponent>().HasInstance(entityId); }
+        bool HasComponent(const EntityId entityId) const noexcept { return Container<TComponent>().ValidEntity(entityId); }
         template <typename TComponent, typename = std::enable_if_t<ValidComponent<TComponent>>>
         [[nodiscard]]
-        TComponent *GetComponent(const EntityId entityId) { return HasComponent<TComponent>(entityId) ? Storage<TComponent>()[entityId] : nullptr; }
+        TComponent *GetComponent(const EntityId entityId) { return HasComponent<TComponent>(entityId) ? Container<TComponent>().GetInstance(entityId) : nullptr; }
         template <typename... TComps, typename = std::enable_if_t<ValidComponents<TComps...>>>
         bool GetComponents(const EntityId entityId, TComps *&...outComponent) { return ((outComponent = GetComponent<TComps>(entityId)) && ...); }
-
 
         // Create a new entity with given components.
         template <typename... TComps, typename = std::enable_if_t<ValidComponents<TComps...>>>
@@ -129,25 +134,25 @@ namespace Engine
 
         // Create a new entity with given components and initializer function callback.
         template <typename... TComps, typename... TInitialValues, typename = std::enable_if_t<ValidComponents<TComps...> && ValidComponents<TInitialValues...>>>
-        EntityId Create(void (*callback)(Archetype &, EntityId, TComps &...), TInitialValues &&...initialValues)
+        EntityId Create(void (*callback)(EntityContainerType &, EntityId, TComps &...), TInitialValues &&...initialValues)
         {
             const EntityId entity = Create(std::forward<TInitialValues>(initialValues)...);
-            callback(self, entity, *Storage<TComps>().GetInstances()[entity]...);
+            callback(self, entity, *GetComponent<TComps>(entity)...);
             return entity;
         }
     };
 
     template <typename... TComponents>
-    class EntityArchetype : public BaseEntityArchetype<EntityArchetype<TComponents...>, TComponents...> {};
+    class EntityContainer : public BaseEntityContainer<EntityContainer<TComponents...>, TComponents...> {};
 
-    template <typename TEntityArchetype, typename... TComponents>
+    template <typename TEntityContainer, typename... TComponents>
     struct Entity
     {
-        static_assert(TEntityArchetype::template ValidComponents<TComponents...>, "Entity archetype does not contain the given component types.");
+        static_assert(TEntityContainer::template ValidComponents<TComponents...>, "Entity container does not contain the given component types.");
         static_assert(sizeof...(TComponents) > 0, "Entity must have at least one component type.");
 
         EntityId id = INVALID_INDEX;
-        TEntityArchetype &owner;
+        TEntityContainer &owner;
 
     private:
         template <typename TComponent>
@@ -167,7 +172,7 @@ namespace Engine
 
         template <typename TComponent>
         static constexpr bool ValidComponent = IsAnyOf<std::decay_t<TComponent>, TComponents...> &&
-            TEntityArchetype::template ValidComponent<TComponent>;
+            TEntityContainer::template ValidComponent<TComponent>;
 
         template <typename... TComps>
         static constexpr bool ValidComponents = ((ValidComponent<TComps> && ...) &&
@@ -175,15 +180,16 @@ namespace Engine
             sizeof...(TComps) <= sizeof...(TComponents));
 
         template <typename TComponent, typename = std::enable_if_t<ValidComponent<TComponent>>>
-        [[nodiscard]] TComponent *Get() { return owner.template Get<TComponent>(id); }
+        [[nodiscard]]
+        TComponent *Get() { return owner.template GetComponent<TComponent>(id); }
 
         template <typename... TComps, typename = std::enable_if_t<ValidComponents<TComps...>>>
         bool GetComponents(TComps *&...outComponent) { return owner.template GetComponents<TComps...>(id, outComponent...); }
 
         template <typename... TComps, typename = std::enable_if_t<ValidComponents<TComps...>>>
-        static Entity<TEntityArchetype, TComponents...> Create(TEntityArchetype &owner, TComps &&...initialValues)
+        static Entity<TEntityContainer, TComponents...> Create(TEntityContainer &owner, TComps &&...initialValues)
         {
-            return Entity<TEntityArchetype, TComponents...>{
+            return Entity<TEntityContainer, TComponents...>{
                 owner.template Create(GetInitialValue<TComponents>(std::forward<TComps>(initialValues)...)...),
                 owner};
         }
