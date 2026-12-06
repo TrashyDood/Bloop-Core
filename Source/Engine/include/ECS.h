@@ -153,6 +153,18 @@ namespace Engine
             Container<TComponent>().RemoveInstance(entityId);
             return true;
         }
+        
+        template <typename... TComps, typename = RequireComponents<TComps...>>
+        EntityId Create(TComps... initialValues)
+        {
+            const auto entity = entityCount;
+
+            (Container<TComponents>().AddEntity(), ...);
+            (Container<TComps>().AddInstance(entity, std::forward<TComps>(initialValues)), ...);
+            
+            entityCount++;
+            return entity;
+        }
     };
 
     template <typename... TComponents>
