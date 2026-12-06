@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <iterator>
 
 #include "Vector.h"
 #include "Matrix.h"
@@ -45,16 +46,18 @@ using TimeDuration  = std::chrono::duration<float>;
 inline constexpr TimeDuration GetFrequency(const float frequency) { return 1.0s / frequency; }
 
 template <typename TIterator>
-class IteratorRange
+class RangeView
 {
     TIterator firstIterator;
     TIterator lastIterator;
 
 public:
-    IteratorRange(TIterator first, TIterator last) : firstIterator(first), lastIterator(last) { }
+    RangeView(TIterator first, TIterator last) : firstIterator(first), lastIterator(last) { }
 
     TIterator begin() const { return firstIterator; }
     TIterator end() const { return lastIterator; }
+    decltype(auto) operator[](const std::size_t index) const { return firstIterator[index]; }
+    std::size_t Count() const { return static_cast<std::size_t>(std::distance(firstIterator, lastIterator)); }
 };
 
 namespace Colors

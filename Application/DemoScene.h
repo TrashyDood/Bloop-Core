@@ -111,12 +111,7 @@ private:
     using EntityContainer = Engine::EntityContainer<
         TransformComp, TransformMatrixComp,
         CameraComp, TagComp, MeshComp, TextureComp, PlayerComp>;
-        
-    template <typename... TComponents>
-    using SceneEntity = Engine::Entity<EntityContainer, TransformComp, TransformMatrixComp, TComponents...>;
-    
-    using PlayerEntity = SceneEntity<PlayerComp, MeshComp>;
-    using CameraEntity = SceneEntity<CameraComp>;
+
 
     EntityContainer entities;
 
