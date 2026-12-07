@@ -42,16 +42,16 @@ Int32 DemoSceneLayer::OnStart()
     
     entityManager.Create(
         TransformComp{Vec3f{0.f, 0.f, 0.f}, Vec3f::one, Quatf::identity},
-        TransformMatrixComp{},
+        Mat4f::identity,
         TextureComp{},
         MeshComp{},
         TagComp{"player"});
 
     entityManager.Create(
-        CameraComp{0.1f, 100.f, 90.f},
         TransformComp{Vec3f{5.f, 5.f, 5.f}, Vec3f::one, Quatf::LookAt(Vec3f::zero, Vec3f{5.f, 5.f, 5.f}, Vec3f::up)},
-        TransformMatrixComp{},
-        TagComp{"camera"});
+        Mat4f::identity,
+        TagComp{"camera"},
+        CameraComp{0.1f, 100.f, 90.f});
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -148,35 +148,28 @@ Int32 DemoSceneLayer::DrawScene(const Application::Time &time)
         auto transforms = entityManager.Instances<TransformComp>();
         auto cameras = entityManager.Instances<CameraComp>();
         auto cameraEntities = entityManager.Entities<CameraComp>();
-        auto meshes = entityManager.Instances<MeshComp>();
-        auto meshEntities = entityManager.Entities<MeshComp>();
         auto textures = entityManager.Instances<TextureComp>();
 
         windowHost.RenderViewports(cameras.Count(),
             [&](const Graphics::Window::Viewport &viewport)
             {
-                const auto cameraEntity = cameraEntities[viewport.index];
-                const auto &cameraTransform = transforms[cameraEntity];
-                const auto &cameraComp = cameras[viewport.index];
+                activeShader->SetUniformValue("projectionMatrix", cameras[viewport.index].ProjectionMatrix(viewport.aspectRatio));
+                activeShader->SetUniformValue("viewMatrix", transforms[cameraEntities[viewport.index]].GetLookMatrix());
 
-                activeShader->SetUniformValue("projectionMatrix", cameraComp.ProjectionMatrix(viewport.aspectRatio));
-                activeShader->SetUniformValue("viewMatrix", cameraTransform.GetLookMatrix());
-
-                for (size_t i = 0; i < meshes.Count(); i++)
+                entityManager.ForEachInstance<MeshComp>([&](const Engine::EntityHandle &entity, MeshComp &meshComp, const Engine::Index index)
                 {
-                    const auto meshEntity = meshEntities[i];
-                    const auto &transform = transforms[meshEntity];
-                    const auto &mesh = assetManager.GetResourceByName<Graphics::Mesh>(meshes[i].meshName);
-                    const auto &texture = assetManager.GetResourceByName<Graphics::Texture2D>(textures[meshEntity].textureName);
+                    const auto &transform = transforms[entity.index];
+                    const auto &mesh = assetManager.GetResourceByName<Graphics::Mesh>(meshComp.meshName);
+                    const auto &texture = assetManager.GetResourceByName<Graphics::Texture2D>(textures[entity.index].textureName);
 
-                    if (!mesh || !texture) continue;
+                    if (!mesh || !texture) return;
 
                     texture->Bind(GL_TEXTURE0);
                     activeShader->SetUniformValue("textureSampler", Int32{0});
 
                     activeShader->SetUniformValue("modelMatrix", transform.GetTransformMatrix());
                     mesh->Draw();
-                }
+                });
             });
     }
 

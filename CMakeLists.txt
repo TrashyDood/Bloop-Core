@@ -10,6 +10,7 @@ option(BUILD_ENGINE "Build the engine library" ON)
 option(BUILD_GRAPHICS "Build the graphics library" ON)
 option(BUILD_IMGUI "Build Dear ImGui alongside Graphics" ON)
 
+# DEPENDENCIES
 include(FetchContent)
 FetchContent_Declare(
     tomlplusplus
@@ -25,6 +26,24 @@ FetchContent_Declare(
     GIT_TAG        master
 )
 FetchContent_MakeAvailable(span)
+
+if(BUILD_GRAPHICS AND BUILD_IMGUI)
+    FetchContent_Declare(
+        imgui
+        GIT_REPOSITORY https://github.com/ocornut/imgui.git
+        GIT_TAG        docking
+    )
+    FetchContent_MakeAvailable(imgui)
+
+    set(IMGUIZMO_BUILD_EXAMPLE OFF)
+    FetchContent_Declare(
+        imguizmo
+        GIT_REPOSITORY https://github.com/CedricGuillemet/ImGuizmo.git
+        GIT_TAG        master
+    )
+    FetchContent_MakeAvailable(imguizmo)
+endif()
+# /DEPENDENCIES
 
 find_package(glm CONFIG REQUIRED)
 
@@ -123,8 +142,8 @@ if(BUILD_GRAPHICS)
     if(BUILD_IMGUI)
         target_compile_definitions(Graphics PRIVATE IMGUI_ENABLED)
         target_include_directories(Graphics PRIVATE
-            Source/third_party/imgui
-            Source/third_party/imgui/backends
+            ${imgui_SOURCE_DIR}
+            ${imgui_SOURCE_DIR}/backends
         )
 
         if(WIN32)
@@ -132,18 +151,19 @@ if(BUILD_GRAPHICS)
         endif()
 
         add_library(ImGui STATIC
-            Source/third_party/imgui/imgui.cpp
-            Source/third_party/imgui/imgui_draw.cpp
-            Source/third_party/imgui/imgui_tables.cpp
-            Source/third_party/imgui/imgui_widgets.cpp
-            Source/third_party/imgui/backends/imgui_impl_glfw.cpp
-            Source/third_party/imgui/backends/imgui_impl_opengl3.cpp
+            ${imgui_SOURCE_DIR}/imgui.cpp
+            ${imgui_SOURCE_DIR}/imgui_draw.cpp
+            ${imgui_SOURCE_DIR}/imgui_tables.cpp
+            ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+            ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+            ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
         )
         target_include_directories(ImGui PUBLIC
-            Source/third_party/imgui
-            Source/third_party/imgui/backends
+            ${imgui_SOURCE_DIR}
+            ${imgui_SOURCE_DIR}/backends
         )
         target_link_libraries(ImGui PUBLIC Graphics)
+        target_link_libraries(imguizmo PUBLIC ImGui)
     endif()
 endif()
 # /GRAPHICS
@@ -158,7 +178,7 @@ if(BUILD_ENGINE AND BUILD_GRAPHICS)
     target_link_libraries(EngineDemo PRIVATE Graphics Engine)
 
     if(BUILD_IMGUI)
-        target_link_libraries(EngineDemo PRIVATE ImGui)
+        target_link_libraries(EngineDemo PRIVATE ImGui imguizmo::imguizmo)
         target_compile_definitions(EngineDemo PRIVATE IMGUI_ENABLED)
     endif()
 
