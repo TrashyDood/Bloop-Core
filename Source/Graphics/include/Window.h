@@ -39,8 +39,6 @@ namespace Graphics
             Int32 height = 600;
             const char *title = "Window";
             bool vsyncEnabled = true;
-
-            Config() = default;
         };
 
     private:

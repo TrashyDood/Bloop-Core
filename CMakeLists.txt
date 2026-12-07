@@ -19,14 +19,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(tomlplusplus)
 
-include(FetchContent)
-FetchContent_Declare(
-    span
-    GIT_REPOSITORY https://github.com/tcbrindle/span.git
-    GIT_TAG        master
-)
-FetchContent_MakeAvailable(span)
-
 if(BUILD_GRAPHICS AND BUILD_IMGUI)
     FetchContent_Declare(
         imgui
@@ -70,7 +62,7 @@ add_library(Shared STATIC ${SHARED_SOURCES})
 target_include_directories(Shared PUBLIC
     Source/Shared/include
 )
-target_link_libraries(Shared PUBLIC Tools glm::glm span)
+target_link_libraries(Shared PUBLIC Tools glm::glm)
 # /SHARED
 
 # ENGINE
