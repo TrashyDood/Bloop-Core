@@ -5,7 +5,7 @@
             "compileCommands": "${workspaceFolder}/build/compile_commands.json",
             "compilerPath": "${config:msys2.root}/ucrt64/bin/g++.exe",
             "cStandard": "c17",
-            "cppStandard": "c++17",
+            "cppStandard": "c++20",
             "intelliSenseMode": "windows-gcc-x64"
         }
     ],

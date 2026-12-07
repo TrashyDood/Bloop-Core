@@ -108,7 +108,7 @@ private:
     void BindInput();
     void StartLoadingAssets();
 
-    using EntityManager = Engine::EntityManager<
+    using EntityManager = Engine::ECS::Version1::EntityManager<
         CameraComp,
         TransformComp,
         Mat4f,

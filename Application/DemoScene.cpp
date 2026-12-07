@@ -156,7 +156,7 @@ Int32 DemoSceneLayer::DrawScene(const Application::Time &time)
                 activeShader->SetUniformValue("projectionMatrix", cameras[viewport.index].ProjectionMatrix(viewport.aspectRatio));
                 activeShader->SetUniformValue("viewMatrix", transforms[cameraEntities[viewport.index]].GetLookMatrix());
 
-                entityManager.ForEachInstance<MeshComp>([&](const Engine::EntityHandle &entity, MeshComp &meshComp, const Engine::Index index)
+                entityManager.ForEachInstance<MeshComp>([&](const Engine::ECS::Version1::EntityHandle &entity, MeshComp &meshComp, const Engine::ECS::Version1::Index index)
                 {
                     const auto &transform = transforms[entity.index];
                     const auto &mesh = assetManager.GetResourceByName<Graphics::Mesh>(meshComp.meshName);

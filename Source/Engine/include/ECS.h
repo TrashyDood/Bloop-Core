@@ -11,9 +11,10 @@
 #include <functional>
 #include <stack>
 #include <type_traits>
-#include <type_traits>
+#include <cstddef>
+#include <memory>
 
-namespace Engine
+namespace Engine::ECS::Version1
 {
     // TODO: 
     // Add support for component metadata and reflection, to allow for easier inspection and manipulation of components at runtime.
@@ -294,3 +295,113 @@ namespace Engine
         }
     };
 }
+
+namespace Engine::ECS::Archetypes
+{
+    using ComponentId = std::size_t;
+
+    inline constexpr std::size_t CHUNK_SIZE = 16; // 16 KB
+
+    struct ComponentInfo
+    {
+        ComponentId id;
+        std::size_t size;
+        std::size_t alignment;
+    };
+
+    struct Chunk
+    {
+        std::size_t count = 0;
+        alignas(std::max_align_t) std::byte data[CHUNK_SIZE * 1024];
+    };
+
+    struct EntitySlot
+    {
+        std::size_t chunkIndex;
+        std::size_t row;
+    };
+
+    struct Entity
+    {
+        std::uint32_t index;
+        std::uint32_t generation;
+    };
+
+    struct Archetype
+    {
+        // Layout: shared by every chunk
+        std::size_t entitiesPerChunk = 0;                 // how many entities fit
+        std::vector<ComponentInfo> componentTypes;        // what is stored
+        std::vector<std::size_t> componentStartBytes;     // where each type begins in Chunk::data
+
+        // Storage
+        std::vector<std::unique_ptr<Chunk>> chunks;
+    };
+
+    inline std::size_t AlignUp(const std::size_t offset, const std::size_t alignment)
+    {
+        return (offset + alignment - 1) / alignment * alignment;
+    }
+
+    inline void ComputeLayout(Archetype &archetype)
+    {
+        std::size_t bytesPerEntity = sizeof(Entity);
+        for (const ComponentInfo &componentType : archetype.componentTypes)
+        {
+            bytesPerEntity += componentType.size;
+        }
+
+        archetype.componentStartBytes.resize(archetype.componentTypes.size());
+
+        for (std::size_t capacity = sizeof(Chunk::data) / bytesPerEntity; capacity > 0; --capacity)
+        {
+            std::size_t offset = capacity * sizeof(Entity);
+
+            for (std::size_t typeIndex = 0; typeIndex < archetype.componentTypes.size(); ++typeIndex)
+            {
+                const ComponentInfo &componentType = archetype.componentTypes[typeIndex];
+                offset = AlignUp(offset, componentType.alignment);
+                archetype.componentStartBytes[typeIndex] = offset;
+                offset += capacity * componentType.size;
+            }
+
+            if (offset <= sizeof(Chunk::data))
+            {
+                archetype.entitiesPerChunk = capacity;
+                return;
+            }
+        }
+
+        archetype.entitiesPerChunk = 0; // one entity doesn't fit
+    }
+
+    inline EntitySlot AddEntity(Archetype &archetype, Entity entity)
+    {
+        if (archetype.chunks.empty() || archetype.chunks.back()->count == archetype.entitiesPerChunk)
+            archetype.chunks.push_back(std::make_unique<Chunk>());
+
+        Chunk &chunk = *archetype.chunks.back();
+        const std::size_t row = chunk.count++;
+
+        std::construct_at(reinterpret_cast<Entity *>(chunk.data) + row, entity);
+
+        return {.chunkIndex = archetype.chunks.size() - 1, .row = row};
+    }
+
+    template <typename TComponent> requires std::is_trivially_copyable_v<TComponent>
+    inline void SetComponent(Archetype &archetype, EntitySlot slot, ComponentId componentId, const TComponent &value)
+    {
+        for (std::size_t typeIndex = 0; typeIndex < archetype.componentTypes.size(); ++typeIndex)
+        {
+            if (archetype.componentTypes[typeIndex].id == componentId)
+            {
+                std::byte *partition =
+                    archetype.chunks[slot.chunkIndex]->data + archetype.componentStartBytes[typeIndex];
+                std::construct_at(reinterpret_cast<TComponent *>(partition) + slot.row, value);
+                return;
+            }
+        }
+
+        assert(false && "archetype does not have this component");
+    }
+} // namespace Engine::ECS::Archetypes

@@ -1,6 +1,6 @@
 # Engine
 
-A C++17 game engine framework and OpenGL demo for Windows. The project provides application lifecycle management, a template-based entity component system, input handling, rendering resources, and a GLFW window host.
+A C++20 game engine framework and OpenGL demo for Windows. The project provides application lifecycle management, a template-based entity component system, input handling, rendering resources, and a GLFW window host.
 
 ## Features
 
@@ -15,6 +15,8 @@ A C++17 game engine framework and OpenGL demo for Windows. The project provides 
 ## Build
 
 The supported setup uses MSYS2 UCRT64 on Windows.
+
+GLFW 3.4, GLM 1.0.2, and STB are fetched by CMake. GLAD remains vendored.
 
 1. Set `msys2.root` in VS Code settings to the MSYS2 installation directory.
 2. Run **MSYS2: Set Up Environment**.
