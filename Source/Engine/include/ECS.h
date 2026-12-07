@@ -9,71 +9,94 @@
 #include <utility>
 #include <vector>
 #include <functional>
-#include <queue>
-
-#define INVALID_INDEX std::numeric_limits<std::size_t>::max()
+#include <stack>
+#include <type_traits>
+#include <type_traits>
 
 namespace Engine
 {
-    using EntityId = std::size_t;
-    using ComponentId = std::size_t;
-
     template <typename T>
     using List = std::vector<T>;
     template <typename T>
     using SparseList = std::vector<T>;
 
+    using Index = std::size_t;
+    using Generation = UInt32;
+
+    inline constexpr Index INVALID_INDEX = std::numeric_limits<Index>::max();
+    inline constexpr Generation INVALID_GENERATION = std::numeric_limits<Generation>::max();
+
     // A container for a single component type, which stores instances of the component and the entities they belong to.
     template <typename TComponent>
-    struct ComponentContainer
+    class ComponentPool
     {
         List<TComponent> instances{}; // Instances of the component type.
-        List<EntityId> entities{}; // The entities that own the component instances.
-        SparseList<ComponentId> lookUp{}; // Maps entity IDs to component instance indices.
+        List<Index> entities{}; // The entities that own the component instances.
+        SparseList<Index> lookUp{}; // Maps entity IDs to component instance indices.
 
+    public:
         auto Instances() { return RangeView(instances.begin(), instances.end()); }
         auto Instances() const { return RangeView(instances.begin(), instances.end()); }
         auto Entities() const { return RangeView(entities.begin(), entities.end()); }
 
-        TComponent *GetInstance(const EntityId entityId) { return &instances[lookUp[entityId]]; }
-        const TComponent *GetInstance(const EntityId entityId) const { return &instances[lookUp[entityId]]; }
-        EntityId GetEntity(const ComponentId componentId) { return entities[componentId]; }
-        EntityId GetEntity(const ComponentId componentId) const { return entities[componentId]; }
+        bool HasEntity(const Index entityIndex) const noexcept{ return entityIndex < lookUp.size() && lookUp[entityIndex] != INVALID_INDEX; }
 
-        bool HasEntity(const EntityId entityId) const noexcept{ return entityId < lookUp.size() && lookUp[entityId] != INVALID_INDEX; }
+        Index GetEntity(const Index componentIndex) { return entities[componentIndex]; }
+        Index GetEntity(const Index componentIndex) const { return entities[componentIndex]; }
 
-        void AddEntity() { lookUp.emplace_back(INVALID_INDEX); }
-        void AddInstance(const EntityId entityId, TComponent &&newInstance)
-        {
-            lookUp[entityId] = instances.size();
-            instances.push_back(std::move(newInstance));
-            entities.emplace_back(entityId);
+        TComponent *GetInstance(const Index entityIndex) noexcept
+        { 
+            return HasEntity(entityIndex) ? &instances[lookUp[entityIndex]] : nullptr;
         }
 
-        void RemoveInstance(EntityId entityId)
+        const TComponent *GetInstance(const Index entityIndex) const noexcept
         {
-            const auto componentId = lookUp[entityId];
+            return HasEntity(entityIndex) ? &instances[lookUp[entityIndex]] : nullptr;
+        }
+
+        void SetInstance(const Index entityIndex, TComponent &&newInstance)
+        {
+            if (HasEntity(entityIndex))
+            {
+                instances[lookUp[entityIndex]] = std::move(newInstance);
+                return;
+            }
+
+            if (entityIndex >= lookUp.size())
+                lookUp.resize(entityIndex + 1, INVALID_INDEX);
+
+            lookUp[entityIndex] = instances.size();
+            instances.push_back(std::move(newInstance));
+            entities.emplace_back(entityIndex);
+            return;
+        }
+
+        bool RemoveInstance(Index entityIndex)
+        {
+            if (!HasEntity(entityIndex))
+                return false;
+
+            const auto componentIndex = lookUp[entityIndex];
             const auto lastComponentId = instances.size() - 1;
 
-            if (componentId != lastComponentId)
+            if (componentIndex != lastComponentId)
             {
-                const auto lastEntityId = entities[lastComponentId];
-                instances[componentId] = std::move(instances[lastComponentId]);
-                entities[componentId] = lastEntityId;
-                lookUp[lastEntityId] = componentId;
+                const auto lastEntityIndex = entities[lastComponentId];
+                instances[componentIndex] = std::move(instances[lastComponentId]);
+                entities[componentIndex] = lastEntityIndex;
+                lookUp[lastEntityIndex] = componentIndex;
             }
 
             instances.pop_back();
             entities.pop_back();
-            lookUp[entityId] = INVALID_INDEX;
+            lookUp[entityIndex] = INVALID_INDEX;
+            return true;
         }
     };
 
-    // A container for multiple component types, which stores instances of the components and the entities they belong to.
-    template <typename TDerived, typename... TComponents>
-    class BaseEntityContainer : ComponentContainer<TComponents>...
+    template <typename... TComponents>
+    struct ComponentPools : ComponentPool<TComponents>...
     {
-    public:
         template <typename TComponent>
         static constexpr bool ValidComponent = IsAnyOf<std::decay_t<TComponent>, TComponents...>;
 
@@ -81,92 +104,184 @@ namespace Engine
         static constexpr bool ValidComponents = (ValidComponent<TComps> && ...) &&
             AreUniqueTypes<std::decay_t<TComps>...>::value;
 
-    private:
         template <typename T>
         using RequireComponent = std::enable_if_t<ValidComponent<T>>;
         template <typename... T>
         using RequireComponents = std::enable_if_t<ValidComponents<T...>>;
 
-        std::size_t entityCount = 0;
-        TDerived &self = static_cast<TDerived &>(*this);
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        auto &Pool() { return static_cast<ComponentPool<std::decay_t<TComponent>> &>(*this); }
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        const auto &Pool() const { return static_cast<const ComponentPool<std::decay_t<TComponent>> &>(*this); }
+    };
 
-        template <typename TComponent>
-        ComponentContainer<TComponent> &Container() { return static_cast<ComponentContainer<std::decay_t<TComponent>> &>(*this); }
-        template <typename TComponent>
-        const ComponentContainer<TComponent> &Container() const { return static_cast<const ComponentContainer<std::decay_t<TComponent>> &>(*this); }
+    struct EntityHandle { const Index index; const Generation generation; };
+
+    class EntityPool
+    {
+        struct Slot { Generation generation = 0; bool alive = false; };
+
+        std::vector<Slot> slots;
+        std::stack<Index, std::vector<Index>> freeIndices;
+        Index aliveCount = 0;
 
     public:
-        static constexpr std::size_t ComponentCount = sizeof...(TComponents);
+        [[nodiscard]] Index SlotCount() const noexcept { return slots.size(); }
+        [[nodiscard]] Index EntityCount() const noexcept { return aliveCount; }
 
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] std::size_t InstanceCount() const noexcept { return Container<TComponent>().instances.size(); }
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] std::size_t EntityCount() const noexcept { return Container<TComponent>().entities.size(); }
-        [[nodiscard]] std::size_t EntityCount() const noexcept { return entityCount; }
-        [[nodiscard]] bool IsValidEntity(const EntityId entityId) const noexcept { return entityId < entityCount; }
-
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] auto Instances() { return Container<TComponent>().Instances(); }
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] auto Instances() const { return Container<TComponent>().Instances(); }
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] auto Entities() const { return Container<TComponent>().Entities(); }
-
-
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] bool HasComponent(const EntityId entityId) const noexcept
-        { 
-            return IsValidEntity(entityId) &&
-                Container<TComponent>().HasEntity(entityId);
-        }
-
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] TComponent *GetComponent(const EntityId entityId)
+        [[nodiscard]] bool IsValidEntity(const EntityHandle &entity) const noexcept
         {
-            return HasComponent<TComponent>(entityId) ?
-                Container<TComponent>().GetInstance(entityId) :
-                nullptr;
+            return entity.index < slots.size() &&
+                slots[entity.index].alive &&
+                slots[entity.index].generation == entity.generation;
         }
 
-        template <typename... TComps, typename = RequireComponents<TComps...>>
-        bool GetComponents(const EntityId entityId, TComps *&...outComponent)
-        { 
-            return ((outComponent = GetComponent<TComps>(entityId)) && ...);
-        }
-
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        bool AddComponent(const EntityId entityId, TComponent &&newInstance = TComponent{})
+        [[nodiscard]] EntityHandle GetHandle(const Index index) const noexcept
         {
-            if (HasComponent<TComponent>(entityId))
+            return index < slots.size() && slots[index].alive
+                ? EntityHandle{index, slots[index].generation}
+                : EntityHandle{INVALID_INDEX, INVALID_GENERATION};
+        }
+
+        EntityHandle Create( )
+        {
+            Index index;
+            if (freeIndices.empty())
+            {
+                index = slots.size();
+                slots.emplace_back();
+            }
+            else
+            {
+                index = freeIndices.top();
+                freeIndices.pop();
+            }
+
+            Slot &slot = slots[index];
+            slot.alive = true;
+            ++aliveCount;
+            return {index, slot.generation};
+        }
+
+        bool Destroy(const EntityHandle &entity)
+        {
+            if (!IsValidEntity(entity))
                 return false;
 
-            Container<TComponent>().AddInstance(entityId, std::forward<TComponent>(newInstance));
+            Slot &slot = slots[entity.index];
+            slot.alive = false;
+            --aliveCount;
+
+            if (slot.generation < INVALID_GENERATION)
+            {
+                ++slot.generation;
+                freeIndices.push(entity.index);
+            }
             return true;
-        }
-
-        template <typename TComponent, typename = RequireComponent<TComponent>>
-        bool RemoveComponent(const EntityId entityId)
-        {
-            if (!HasComponent<TComponent>(entityId))
-                return false;
-
-            Container<TComponent>().RemoveInstance(entityId);
-            return true;
-        }
-        
-        template <typename... TComps, typename = RequireComponents<TComps...>>
-        EntityId Create(TComps... initialValues)
-        {
-            const auto entity = entityCount;
-
-            (Container<TComponents>().AddEntity(), ...);
-            (Container<TComps>().AddInstance(entity, std::forward<TComps>(initialValues)), ...);
-            
-            entityCount++;
-            return entity;
         }
     };
 
     template <typename... TComponents>
-    class EntityContainer : public BaseEntityContainer<EntityContainer<TComponents...>, TComponents...> {};
+    class EntityManager
+    {
+        ComponentPools<TComponents...> componentPools;
+        EntityPool entityPool;
+
+        template <typename... T>
+        using RequireComponents = typename ComponentPools<TComponents...>::template RequireComponents<T...>;
+        template <typename T>
+        using RequireComponent = typename ComponentPools<TComponents...>::template RequireComponent<T>;
+
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        auto &CompPool() { return componentPools.template Pool<TComponent>(); }
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        const auto &CompPool() const { return componentPools.template Pool<TComponent>(); }
+
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        void SetComponent(const EntityHandle &entity, TComponent &&newComponent)
+        {
+            if constexpr (std::is_lvalue_reference_v<TComponent>)
+                return CompPool<TComponent>().SetInstance(
+                    entity.index, std::decay_t<TComponent>(newComponent)); // Copy the value if it's an lvalue reference
+            else
+                return CompPool<TComponent>().SetInstance(
+                    entity.index, std::forward<TComponent>(newComponent)); // Move the value if it's an rvalue reference
+        }
+
+        template <typename... TComps, typename = RequireComponents<TComps...>>
+        void SetComponents(const EntityHandle &entity, TComps &&... newComponents)
+        {
+            (SetComponent(entity, std::forward<TComps>(newComponents)), ...);
+        }
+
+    public:
+        static constexpr Index ComponentCount = sizeof...(TComponents);
+
+        [[nodiscard]] std::size_t EntityCount() const noexcept { return entityPool.EntityCount(); }
+        [[nodiscard]] bool IsValidEntity(const EntityHandle &entity) const noexcept { return entityPool.IsValidEntity(entity); }
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        [[nodiscard]] Index InstanceCount() const noexcept { return CompPool<TComponent>().instances.size(); }
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        [[nodiscard]] auto Instances() { return CompPool<TComponent>().Instances(); }
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        [[nodiscard]] auto Instances() const { return CompPool<TComponent>().Instances(); }
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        [[nodiscard]] auto Entities() const { return CompPool<TComponent>().Entities(); }
+        [[nodiscard]] EntityHandle GetHandle(const Index index) const noexcept { return entityPool.GetHandle(index); }
+
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        [[nodiscard]] bool HasComponent(const EntityHandle &entity) const noexcept
+        {
+            return IsValidEntity(entity) &&
+                CompPool<TComponent>().HasEntity(entity.index);
+        }
+
+        template <typename... TComps, typename = RequireComponents<TComps...>>
+        bool GetComponents(const EntityHandle &entity, TComps *&... outComponents) noexcept
+        {
+            if (!IsValidEntity(entity))
+            {
+                ((outComponents = nullptr), ...);
+                return false;
+            }
+
+            ((outComponents = CompPool<TComps>().GetInstance(entity.index)), ...);
+            return ((outComponents != nullptr) && ...);
+        }
+
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        bool AddComponent(const EntityHandle &entity, TComponent &&newComponent, const bool overwriteExisting = false)
+        {
+            if (!HasComponent<TComponent>(entity) || overwriteExisting)
+                SetComponent(entity, std::forward<TComponent>(newComponent));
+
+            return false;
+        }
+
+        template <typename TComponent, typename = RequireComponent<TComponent>>
+        bool RemoveComponent(const EntityHandle &entity)
+        {
+            if (HasComponent<TComponent>(entity))
+                return CompPool<TComponent>().RemoveInstance(entity.index);
+
+            return false;
+        }
+
+        template <typename... TComps, typename = RequireComponents<TComps...>>
+        EntityHandle Create(TComps &&... initialComponents)
+        {
+            const EntityHandle entity = entityPool.Create();
+            SetComponents(entity, std::forward<TComps>(initialComponents)...);
+            return entity;
+        }
+
+        bool Destroy(const EntityHandle &entity)
+        {
+            if (!entityPool.Destroy(entity))
+                return false;
+
+            (CompPool<TComponents>().RemoveInstance(entity.index), ...);
+            return true;
+        }
+    };
 }

@@ -39,6 +39,19 @@ Int32 DemoSceneLayer::OnStart()
 
     BindInput();
     StartLoadingAssets();
+    
+    entityManager.Create(
+        TransformComp{Vec3f{0.f, 0.f, 0.f}, Vec3f::one, Quatf::identity},
+        TransformMatrixComp{},
+        TextureComp{},
+        MeshComp{},
+        TagComp{"player"});
+
+    entityManager.Create(
+        CameraComp{0.1f, 100.f, 90.f},
+        TransformComp{Vec3f{5.f, 5.f, 5.f}, Vec3f::one, Quatf::LookAt(Vec3f::zero, Vec3f{5.f, 5.f, 5.f}, Vec3f::up)},
+        TransformMatrixComp{},
+        TagComp{"camera"});
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -131,16 +144,39 @@ Int32 DemoSceneLayer::DrawScene(const Application::Time &time)
     if (activeShader != nullptr && activeTexture != nullptr && mesh != nullptr)
     {
         activeShader->Use();
-        activeTexture->Bind(GL_TEXTURE0);
-        activeShader->SetUniformValue("textureSampler", Int32{0});
 
-        windowHost.RenderViewports(static_cast<UInt32>(0),
+        auto transforms = entityManager.Instances<TransformComp>();
+        auto cameras = entityManager.Instances<CameraComp>();
+        auto cameraEntities = entityManager.Entities<CameraComp>();
+        auto meshes = entityManager.Instances<MeshComp>();
+        auto meshEntities = entityManager.Entities<MeshComp>();
+        auto textures = entityManager.Instances<TextureComp>();
+
+        windowHost.RenderViewports(cameras.Count(),
             [&](const Graphics::Window::Viewport &viewport)
             {
-                // activeShader->SetUniformValue("projectionMatrix", camera->ProjectionMatrix(viewport.aspectRatio));
-                // activeShader->SetUniformValue("viewMatrix", cameraTransform->GetLookMatrix());
-                // activeShader->SetUniformValue("modelMatrix", transform.GetTransformMatrix());
-                //mesh->Draw();
+                const auto cameraEntity = cameraEntities[viewport.index];
+                const auto &cameraTransform = transforms[cameraEntity];
+                const auto &cameraComp = cameras[viewport.index];
+
+                activeShader->SetUniformValue("projectionMatrix", cameraComp.ProjectionMatrix(viewport.aspectRatio));
+                activeShader->SetUniformValue("viewMatrix", cameraTransform.GetLookMatrix());
+
+                for (size_t i = 0; i < meshes.Count(); i++)
+                {
+                    const auto meshEntity = meshEntities[i];
+                    const auto &transform = transforms[meshEntity];
+                    const auto &mesh = assetManager.GetResourceByName<Graphics::Mesh>(meshes[i].meshName);
+                    const auto &texture = assetManager.GetResourceByName<Graphics::Texture2D>(textures[meshEntity].textureName);
+
+                    if (!mesh || !texture) continue;
+
+                    texture->Bind(GL_TEXTURE0);
+                    activeShader->SetUniformValue("textureSampler", Int32{0});
+
+                    activeShader->SetUniformValue("modelMatrix", transform.GetTransformMatrix());
+                    mesh->Draw();
+                }
             });
     }
 

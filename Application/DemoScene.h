@@ -52,7 +52,7 @@ struct TransformComp
             position, position + transform.TransformVector(Vec3f::forward), transform.TransformVector(Vec3f::up));
     }
 
-    void LookAt(const Vec3f &target = Vec3f::zero) { rotation = Quatf::LookAt(target, position, Vec3f::up); }
+    void LookAt(const Vec3f &target = Vec3f::zero) { rotation = Quatf::LookAt(position, target, Vec3f::up); }
 };
 
 struct TransformMatrixComp { Mat4f value{1.f}; };
@@ -108,12 +108,14 @@ private:
     void BindInput();
     void StartLoadingAssets();
 
-    using EntityContainer = Engine::EntityContainer<
-        TransformComp, TransformMatrixComp,
-        CameraComp, TagComp, MeshComp, TextureComp, PlayerComp>;
-
-
-    EntityContainer entities;
+    Engine::EntityManager<
+        CameraComp,
+        TransformComp,
+        TransformMatrixComp,
+        TextureComp,
+        MeshComp,
+        TagComp,
+        PlayerComp> entityManager;
 
     Int32 DrawScene(const Application::Time &time);
     Int32 DrawGUI(const Application::Time &time);
