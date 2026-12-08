@@ -336,6 +336,35 @@ namespace Engine::ECS::Archetypes
 
         // Storage
         std::vector<std::unique_ptr<Chunk>> chunks;
+
+        EntitySlot AddEntity(Entity entity)
+        {
+            if (chunks.empty() || chunks.back()->count == entitiesPerChunk)
+                chunks.push_back(std::make_unique<Chunk>());
+
+            Chunk &chunk = *chunks.back();
+            const std::size_t row = chunk.count++;
+
+            std::construct_at(reinterpret_cast<Entity *>(chunk.data) + row, entity);
+
+            return {.chunkIndex = chunks.size() - 1, .row = row};
+        }
+
+        template <typename TComponent> requires std::is_trivially_copyable_v<TComponent>
+        void SetComponent(EntitySlot slot, ComponentId componentId, const TComponent &value)
+        {
+            for (std::size_t typeIndex = 0; typeIndex < componentTypes.size(); ++typeIndex)
+            {
+                if (componentTypes[typeIndex].id == componentId)
+                {
+                    std::byte *partition = chunks[slot.chunkIndex]->data + componentStartBytes[typeIndex];
+                    std::construct_at(reinterpret_cast<TComponent *>(partition) + slot.row, value);
+                    return;
+                }
+            }
+
+            assert(false && "archetype does not have this component");
+        }
     };
 
     inline std::size_t AlignUp(const std::size_t offset, const std::size_t alignment)
@@ -347,9 +376,7 @@ namespace Engine::ECS::Archetypes
     {
         std::size_t bytesPerEntity = sizeof(Entity);
         for (const ComponentInfo &componentType : archetype.componentTypes)
-        {
             bytesPerEntity += componentType.size;
-        }
 
         archetype.componentStartBytes.resize(archetype.componentTypes.size());
 
@@ -373,35 +400,5 @@ namespace Engine::ECS::Archetypes
         }
 
         archetype.entitiesPerChunk = 0; // one entity doesn't fit
-    }
-
-    inline EntitySlot AddEntity(Archetype &archetype, Entity entity)
-    {
-        if (archetype.chunks.empty() || archetype.chunks.back()->count == archetype.entitiesPerChunk)
-            archetype.chunks.push_back(std::make_unique<Chunk>());
-
-        Chunk &chunk = *archetype.chunks.back();
-        const std::size_t row = chunk.count++;
-
-        std::construct_at(reinterpret_cast<Entity *>(chunk.data) + row, entity);
-
-        return {.chunkIndex = archetype.chunks.size() - 1, .row = row};
-    }
-
-    template <typename TComponent> requires std::is_trivially_copyable_v<TComponent>
-    inline void SetComponent(Archetype &archetype, EntitySlot slot, ComponentId componentId, const TComponent &value)
-    {
-        for (std::size_t typeIndex = 0; typeIndex < archetype.componentTypes.size(); ++typeIndex)
-        {
-            if (archetype.componentTypes[typeIndex].id == componentId)
-            {
-                std::byte *partition =
-                    archetype.chunks[slot.chunkIndex]->data + archetype.componentStartBytes[typeIndex];
-                std::construct_at(reinterpret_cast<TComponent *>(partition) + slot.row, value);
-                return;
-            }
-        }
-
-        assert(false && "archetype does not have this component");
     }
 } // namespace Engine::ECS::Archetypes
