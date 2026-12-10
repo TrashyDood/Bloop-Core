@@ -1,32 +1,37 @@
 #pragma once
 
-#include "Shared.h"
 #include "Engine.h"
+#include "Shared.h"
 #include "TemplateUtils.h"
 
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <functional>
 #include <limits>
+#include <memory>
+#include <optional>
+#include <stack>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
-#include <functional>
-#include <stack>
-#include <type_traits>
-#include <cstddef>
-#include <memory>
 
 namespace Engine::ECS::Version1
 {
-    // TODO: 
-    // Add support for component metadata and reflection, to allow for easier inspection and manipulation of components at runtime.
-    // Implement a more efficient way to query entities based on multiple components, possibly using bitsets or archetypes.
-    // Add support for component dependencies, so that if a component is removed, dependent components are also removed.
-    // Performance profiling and optimization of the ECS system, especially for large numbers of entities and components.
-    // Add support for serialization and deserialization of entities and components, to save and load game states.
-    // Implement a system for handling events and messaging between entities and components, to facilitate communication.
-    // Add support for component versioning, to allow for safe updates and changes to component structures without breaking existing entities.
-    // Implement a system for handling entity hierarchies and parent-child relationships, to allow for more complex scene structures.
-    // Add support for component pooling and recycling, to reduce memory allocations and improve performance.
-    // Implement a system for handling entity tags and groups, to allow for easier organization and management of entities.
+    // TODO:
+    // Add support for component metadata and reflection, to allow for easier inspection and manipulation of components
+    // at runtime. Implement a more efficient way to query entities based on multiple components, possibly using bitsets
+    // or archetypes. Add support for component dependencies, so that if a component is removed, dependent components
+    // are also removed. Performance profiling and optimization of the ECS system, especially for large numbers of
+    // entities and components. Add support for serialization and deserialization of entities and components, to save
+    // and load game states. Implement a system for handling events and messaging between entities and components, to
+    // facilitate communication. Add support for component versioning, to allow for safe updates and changes to
+    // component structures without breaking existing entities. Implement a system for handling entity hierarchies and
+    // parent-child relationships, to allow for more complex scene structures. Add support for component pooling and
+    // recycling, to reduce memory allocations and improve performance. Implement a system for handling entity tags and
+    // groups, to allow for easier organization and management of entities.
 
     template <typename T>
     using List = std::vector<T>;
@@ -51,18 +56,36 @@ namespace Engine::ECS::Version1
         template <typename... TComponents>
         friend struct ComponentPools;
 
-        List<TComponent> instances{};   // Instances of the component type.
-        List<Index> entities{};         // The entities that own the component instances.
-        SparseList<Index> lookUp{};     // Maps entity IDs to component instance indices.
+        List<TComponent> instances{}; // Instances of the component type.
+        List<Index> entities{};       // The entities that own the component instances.
+        SparseList<Index> lookUp{};   // Maps entity IDs to component instance indices.
 
-        auto Instances() { return RangeView(instances.begin(), instances.end()); }
-        auto Instances() const { return RangeView(instances.begin(), instances.end()); }
-        auto Entities() const { return RangeView(entities.begin(), entities.end()); }
+        auto Instances()
+        {
+            return RangeView(instances.begin(), instances.end());
+        }
+        auto Instances() const
+        {
+            return RangeView(instances.begin(), instances.end());
+        }
+        auto Entities() const
+        {
+            return RangeView(entities.begin(), entities.end());
+        }
 
-        bool HasEntity(const Index entityIndex) const noexcept { return entityIndex < lookUp.size() && lookUp[entityIndex] != INVALID_INDEX; }
+        bool HasEntity(const Index entityIndex) const noexcept
+        {
+            return entityIndex < lookUp.size() && lookUp[entityIndex] != INVALID_INDEX;
+        }
 
-        TComponent *GetInstance(const Index entityIndex) { return &instances[lookUp[entityIndex]]; }
-        const TComponent *GetInstance(const Index entityIndex) const { return &instances[lookUp[entityIndex]]; }
+        TComponent *GetInstance(const Index entityIndex)
+        {
+            return &instances[lookUp[entityIndex]];
+        }
+        const TComponent *GetInstance(const Index entityIndex) const
+        {
+            return &instances[lookUp[entityIndex]];
+        }
 
         void SetInstance(const Index entityIndex, TComponent &&newInstance)
         {
@@ -113,8 +136,8 @@ namespace Engine::ECS::Version1
         static constexpr bool ValidComponent = IsAnyOf<std::decay_t<TComponent>, TComponents...>;
 
         template <typename... TComps>
-        static constexpr bool ValidComponents = (ValidComponent<TComps> && ...) &&
-            AreUniqueTypes<std::decay_t<TComps>...>::value;
+        static constexpr bool ValidComponents =
+            (ValidComponent<TComps> && ...) && AreUniqueTypes<std::decay_t<TComps>...>::value;
 
         template <typename T>
         using RequireComponent = std::enable_if_t<ValidComponent<T>>;
@@ -122,39 +145,57 @@ namespace Engine::ECS::Version1
         using RequireComponents = std::enable_if_t<ValidComponents<T...>>;
 
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        auto &Pool() { return static_cast<ComponentPool<std::decay_t<TComponent>> &>(*this); }
+        auto &Pool()
+        {
+            return static_cast<ComponentPool<std::decay_t<TComponent>> &>(*this);
+        }
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        const auto &Pool() const { return static_cast<const ComponentPool<std::decay_t<TComponent>> &>(*this); }
+        const auto &Pool() const
+        {
+            return static_cast<const ComponentPool<std::decay_t<TComponent>> &>(*this);
+        }
     };
 
-    struct EntityHandle { const Index index; const Generation generation; };
+    struct EntityHandle
+    {
+        const Index index;
+        const Generation generation;
+    };
 
     struct EntityPool
     {
-        struct Slot { Generation generation = 0; bool alive = false; };
+        struct Slot
+        {
+            Generation generation = 0;
+            bool alive = false;
+        };
 
         std::vector<Slot> slots;
         std::stack<Index, std::vector<Index>> freeIndices;
         Index aliveCount = 0;
 
-        [[nodiscard]] Index SlotCount() const noexcept { return slots.size(); }
-        [[nodiscard]] Index EntityCount() const noexcept { return aliveCount; }
+        [[nodiscard]] Index SlotCount() const noexcept
+        {
+            return slots.size();
+        }
+        [[nodiscard]] Index EntityCount() const noexcept
+        {
+            return aliveCount;
+        }
 
         [[nodiscard]] bool IsValidEntity(const EntityHandle &entity) const noexcept
         {
-            return entity.index < slots.size() &&
-                slots[entity.index].alive &&
-                slots[entity.index].generation == entity.generation;
+            return entity.index < slots.size() && slots[entity.index].alive &&
+                   slots[entity.index].generation == entity.generation;
         }
 
         [[nodiscard]] EntityHandle GetHandle(const Index index) const noexcept
         {
-            return index < slots.size() && slots[index].alive
-                ? EntityHandle{index, slots[index].generation}
-                : EntityHandle{INVALID_INDEX, INVALID_GENERATION};
+            return index < slots.size() && slots[index].alive ? EntityHandle{index, slots[index].generation}
+                                                              : EntityHandle{INVALID_INDEX, INVALID_GENERATION};
         }
 
-        EntityHandle Create( )
+        EntityHandle Create()
         {
             Index index;
             if (freeIndices.empty())
@@ -204,9 +245,15 @@ namespace Engine::ECS::Version1
         using RequireComponent = typename ComponentPools<TComponents...>::template RequireComponent<T>;
 
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        auto &CompPool() { return componentPools.template Pool<TComponent>(); }
+        auto &CompPool()
+        {
+            return componentPools.template Pool<TComponent>();
+        }
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        const auto &CompPool() const { return componentPools.template Pool<TComponent>(); }
+        const auto &CompPool() const
+        {
+            return componentPools.template Pool<TComponent>();
+        }
 
         template <typename TComponent, typename = RequireComponent<TComponent>>
         void SetComponent(const EntityHandle &entity, TComponent &&newComponent)
@@ -220,7 +267,7 @@ namespace Engine::ECS::Version1
         }
 
         template <typename... TComps, typename = RequireComponents<TComps...>>
-        void SetComponents(const EntityHandle &entity, TComps &&... newComponents)
+        void SetComponents(const EntityHandle &entity, TComps &&...newComponents)
         {
             (SetComponent(entity, std::forward<TComps>(newComponents)), ...);
         }
@@ -229,29 +276,48 @@ namespace Engine::ECS::Version1
         static constexpr Index ComponentCount = sizeof...(TComponents);
 
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] auto Instances() { return CompPool<TComponent>().Instances(); }
+        [[nodiscard]] auto Instances()
+        {
+            return CompPool<TComponent>().Instances();
+        }
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] auto Instances() const { return CompPool<TComponent>().Instances(); }
+        [[nodiscard]] auto Instances() const
+        {
+            return CompPool<TComponent>().Instances();
+        }
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] auto Entities() { return CompPool<TComponent>().Entities(); }
+        [[nodiscard]] auto Entities()
+        {
+            return CompPool<TComponent>().Entities();
+        }
 
-        [[nodiscard]] std::size_t EntityCount() const noexcept { return entityPool.EntityCount(); }
-        [[nodiscard]] bool IsValidEntity(const EntityHandle &entity) const noexcept { return entityPool.IsValidEntity(entity); }
+        [[nodiscard]] std::size_t EntityCount() const noexcept
+        {
+            return entityPool.EntityCount();
+        }
+        [[nodiscard]] bool IsValidEntity(const EntityHandle &entity) const noexcept
+        {
+            return entityPool.IsValidEntity(entity);
+        }
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] Index InstanceCount() const noexcept { return CompPool<TComponent>().instances.size(); }
+        [[nodiscard]] Index InstanceCount() const noexcept
+        {
+            return CompPool<TComponent>().instances.size();
+        }
         template <typename TComponent, typename = RequireComponent<TComponent>>
-        [[nodiscard]] EntityHandle GetEntityHandle(const Index index) const noexcept { return entityPool.GetHandle(index); }
+        [[nodiscard]] EntityHandle GetEntityHandle(const Index index) const noexcept
+        {
+            return entityPool.GetHandle(index);
+        }
 
-        
         template <typename TComponent, typename = RequireComponent<TComponent>>
         [[nodiscard]] bool HasComponent(const EntityHandle &entity) const noexcept
         {
-            return IsValidEntity(entity) &&
-                CompPool<TComponent>().HasEntity(entity.index);
+            return IsValidEntity(entity) && CompPool<TComponent>().HasEntity(entity.index);
         }
 
         template <typename... TComps, typename = RequireComponents<TComps...>>
-        bool GetComponents(const EntityHandle &entity, TComps *&... outComponents) noexcept
+        bool GetComponents(const EntityHandle &entity, TComps *&...outComponents) noexcept
         {
             if (!IsValidEntity(entity))
             {
@@ -264,7 +330,7 @@ namespace Engine::ECS::Version1
         }
 
         template <typename... TComps, typename = RequireComponents<TComps...>>
-        EntityHandle Create(TComps &&... initialComponents)
+        EntityHandle Create(TComps &&...initialComponents)
         {
             const EntityHandle entity = entityPool.Create();
             SetComponents(entity, std::forward<TComps>(initialComponents)...);
@@ -280,7 +346,6 @@ namespace Engine::ECS::Version1
             return true;
         }
 
-        
         template <typename TComponent, typename = RequireComponent<TComponent>>
         void ForEachInstance(const std::function<void(const EntityHandle &, TComponent &, const Index)> &callback)
         {
@@ -294,13 +359,19 @@ namespace Engine::ECS::Version1
             }
         }
     };
-}
+} // namespace Engine::ECS::Version1
 
 namespace Engine::ECS::Archetypes
 {
-    using ComponentId = std::size_t;
+    constexpr std::size_t ChunkSize = 16 * 1024;
 
-    inline constexpr std::size_t CHUNK_SIZE = 16; // 16 KB
+    using ComponentId = std::uint32_t;
+
+    struct Entity
+    {
+        std::uint32_t index;
+        std::uint32_t generation;
+    };
 
     struct ComponentInfo
     {
@@ -312,7 +383,7 @@ namespace Engine::ECS::Archetypes
     struct Chunk
     {
         std::size_t count = 0;
-        alignas(std::max_align_t) std::byte data[CHUNK_SIZE * 1024];
+        alignas(std::max_align_t) std::byte data[ChunkSize];
     };
 
     struct EntitySlot
@@ -321,21 +392,49 @@ namespace Engine::ECS::Archetypes
         std::size_t row;
     };
 
-    struct Entity
+    inline std::size_t AlignUp(std::size_t offset, std::size_t alignment)
     {
-        std::uint32_t index;
-        std::uint32_t generation;
-    };
+        return (offset + alignment - 1) / alignment * alignment;
+    }
 
     struct Archetype
     {
-        // Layout: shared by every chunk
-        std::size_t entitiesPerChunk = 0;                 // how many entities fit
-        std::vector<ComponentInfo> componentTypes;        // what is stored
-        std::vector<std::size_t> componentStartBytes;     // where each type begins in Chunk::data
-
-        // Storage
+        std::vector<ComponentInfo> componentTypes;
+        std::vector<std::size_t> componentStartBytes;
+        std::size_t entitiesPerChunk = 0;
         std::vector<std::unique_ptr<Chunk>> chunks;
+
+        // Call once after filling componentTypes.
+        void ComputeLayout()
+        {
+            std::size_t bytesPerEntity = sizeof(Entity);
+            for (const ComponentInfo &componentType : componentTypes)
+            {
+                bytesPerEntity += componentType.size;
+            }
+
+            componentStartBytes.resize(componentTypes.size());
+
+            for (std::size_t capacity = ChunkSize / bytesPerEntity; capacity > 0; --capacity)
+            {
+                std::size_t offset = capacity * sizeof(Entity);
+
+                for (std::size_t typeIndex = 0; typeIndex < componentTypes.size(); ++typeIndex)
+                {
+                    offset = AlignUp(offset, componentTypes[typeIndex].alignment);
+                    componentStartBytes[typeIndex] = offset;
+                    offset += capacity * componentTypes[typeIndex].size;
+                }
+
+                if (offset <= ChunkSize)
+                {
+                    entitiesPerChunk = capacity;
+                    return;
+                }
+            }
+
+            entitiesPerChunk = 0;
+        }
 
         EntitySlot AddEntity(Entity entity)
         {
@@ -350,7 +449,8 @@ namespace Engine::ECS::Archetypes
             return {.chunkIndex = chunks.size() - 1, .row = row};
         }
 
-        template <typename TComponent> requires std::is_trivially_copyable_v<TComponent>
+        template <typename TComponent>
+            requires std::is_trivially_copyable_v<TComponent>
         void SetComponent(EntitySlot slot, ComponentId componentId, const TComponent &value)
         {
             for (std::size_t typeIndex = 0; typeIndex < componentTypes.size(); ++typeIndex)
@@ -365,40 +465,40 @@ namespace Engine::ECS::Archetypes
 
             assert(false && "archetype does not have this component");
         }
-    };
 
-    inline std::size_t AlignUp(const std::size_t offset, const std::size_t alignment)
-    {
-        return (offset + alignment - 1) / alignment * alignment;
-    }
-
-    inline void ComputeLayout(Archetype &archetype)
-    {
-        std::size_t bytesPerEntity = sizeof(Entity);
-        for (const ComponentInfo &componentType : archetype.componentTypes)
-            bytesPerEntity += componentType.size;
-
-        archetype.componentStartBytes.resize(archetype.componentTypes.size());
-
-        for (std::size_t capacity = sizeof(Chunk::data) / bytesPerEntity; capacity > 0; --capacity)
+        // Returns the entity that moved into the freed slot, if any.
+        std::optional<Entity> RemoveEntity(EntitySlot slot)
         {
-            std::size_t offset = capacity * sizeof(Entity);
+            Chunk &lastChunk = *chunks.back();
+            const std::size_t lastRow = lastChunk.count - 1;
+            const bool isLastSlot = slot.chunkIndex == chunks.size() - 1 && slot.row == lastRow;
 
-            for (std::size_t typeIndex = 0; typeIndex < archetype.componentTypes.size(); ++typeIndex)
+            std::optional<Entity> movedEntity;
+
+            if (!isLastSlot)
             {
-                const ComponentInfo &componentType = archetype.componentTypes[typeIndex];
-                offset = AlignUp(offset, componentType.alignment);
-                archetype.componentStartBytes[typeIndex] = offset;
-                offset += capacity * componentType.size;
+                Chunk &targetChunk = *chunks[slot.chunkIndex];
+
+                Entity *targetIds = reinterpret_cast<Entity *>(targetChunk.data);
+                Entity *lastIds = reinterpret_cast<Entity *>(lastChunk.data);
+                targetIds[slot.row] = lastIds[lastRow];
+                movedEntity = targetIds[slot.row];
+
+                for (std::size_t typeIndex = 0; typeIndex < componentTypes.size(); ++typeIndex)
+                {
+                    const std::size_t componentSize = componentTypes[typeIndex].size;
+                    std::byte *targetPartition = targetChunk.data + componentStartBytes[typeIndex];
+                    std::byte *lastPartition = lastChunk.data + componentStartBytes[typeIndex];
+                    std::memcpy(targetPartition + slot.row * componentSize, lastPartition + lastRow * componentSize,
+                        componentSize);
+                }
             }
 
-            if (offset <= sizeof(Chunk::data))
-            {
-                archetype.entitiesPerChunk = capacity;
-                return;
-            }
+            --lastChunk.count;
+            if (lastChunk.count == 0)
+                chunks.pop_back();
+
+            return movedEntity;
         }
-
-        archetype.entitiesPerChunk = 0; // one entity doesn't fit
-    }
+    };
 } // namespace Engine::ECS::Archetypes
