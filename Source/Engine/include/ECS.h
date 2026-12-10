@@ -14,9 +14,10 @@
 #include <optional>
 #include <stack>
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 #include <vector>
+#include <type_traits>
+#include <typeinfo>
 
 namespace Engine::ECS::Version1
 {
@@ -363,59 +364,77 @@ namespace Engine::ECS::Version1
 
 namespace Engine::ECS::Archetypes
 {
-    constexpr std::size_t ChunkSize = 16 * 1024;
+    constexpr std::size_t ChunkByteSize = 16 * 1024; // 16 KB
 
-    using ComponentId = std::uint32_t;
+    using ComponentId = UInt32;
 
-    struct Entity
-    {
-        std::uint32_t index;
-        std::uint32_t generation;
-    };
+    // Represents an entity in the ECS system, identified by its index and generation.
+    struct Entity {  UInt32 index, generation; };
 
+    // Represents a specific location of an entity within an archetype, identified by the chunk index and row within that chunk.
+    struct EntitySlot { std::size_t chunkIndex, row; };
+
+    // Represents a component type in the ECS system, including its unique ID, size, and alignment requirements.
     struct ComponentInfo
     {
-        ComponentId id;
-        std::size_t size;
-        std::size_t alignment;
+        const ComponentId id;
+        const std::size_t size, alignment;
+
+        template <typename TComponent>
+        static ComponentInfo Create() { return {typeid(TComponent).hash_code(), sizeof(TComponent), alignof(TComponent)}; }
+        template <typename... TComponents>
+        static std::vector<ComponentInfo> CreateMany() { return {Create<TComponents>()...}; }
     };
 
+    // Represents a chunk of memory that can hold multiple entities and their associated component data.
     struct Chunk
     {
         std::size_t count = 0;
-        alignas(std::max_align_t) std::byte data[ChunkSize];
+        alignas(std::max_align_t) std::byte data[ChunkByteSize];
     };
 
-    struct EntitySlot
-    {
-        std::size_t chunkIndex;
-        std::size_t row;
-    };
-
+    // Aligns the given offset up to the nearest multiple of the specified alignment.
     inline std::size_t AlignUp(std::size_t offset, std::size_t alignment)
     {
         return (offset + alignment - 1) / alignment * alignment;
     }
 
+    // Represents an archetype in the ECS system, which is a collection of entities that share the same set of component types.
     struct Archetype
     {
+        std::size_t entitiesPerChunk = 0;
         std::vector<ComponentInfo> componentTypes;
         std::vector<std::size_t> componentStartBytes;
-        std::size_t entitiesPerChunk = 0;
         std::vector<std::unique_ptr<Chunk>> chunks;
+
+        [[nodiscard]] std::size_t ComponentCount() const noexcept { return componentTypes.size(); } 
+
+        [[nodiscard]] bool ValidSlot(const EntitySlot &slot) const noexcept
+        {
+            return slot.chunkIndex < chunks.size() &&
+                slot.row < chunks[slot.chunkIndex]->count;
+        }
+
+        template <typename TComponent>
+        [[nodiscard]] bool ValidComponent() const noexcept
+        {
+            const ComponentId componentId = ComponentInfo::Create<TComponent>().id;
+            for (const ComponentInfo &componentType : componentTypes)
+                if (componentType.id == componentId)
+                    return true;
+            return false;
+        }
 
         // Call once after filling componentTypes.
         void ComputeLayout()
         {
             std::size_t bytesPerEntity = sizeof(Entity);
             for (const ComponentInfo &componentType : componentTypes)
-            {
                 bytesPerEntity += componentType.size;
-            }
 
             componentStartBytes.resize(componentTypes.size());
 
-            for (std::size_t capacity = ChunkSize / bytesPerEntity; capacity > 0; --capacity)
+            for (std::size_t capacity = ChunkByteSize / bytesPerEntity; capacity > 0; --capacity)
             {
                 std::size_t offset = capacity * sizeof(Entity);
 
@@ -426,7 +445,7 @@ namespace Engine::ECS::Archetypes
                     offset += capacity * componentTypes[typeIndex].size;
                 }
 
-                if (offset <= ChunkSize)
+                if (offset <= ChunkByteSize)
                 {
                     entitiesPerChunk = capacity;
                     return;
@@ -446,13 +465,15 @@ namespace Engine::ECS::Archetypes
 
             std::construct_at(reinterpret_cast<Entity *>(chunk.data) + row, entity);
 
-            return {.chunkIndex = chunks.size() - 1, .row = row};
+            return {chunks.size() - 1, row};
         }
 
-        template <typename TComponent>
-            requires std::is_trivially_copyable_v<TComponent>
+        template <typename TComponent> requires std::is_trivially_copyable_v<TComponent>
         void SetComponent(EntitySlot slot, ComponentId componentId, const TComponent &value)
         {
+            assert(ValidSlot(slot)) && "invalid entity slot");
+            assert(ValidComponent<TComponent>()) && "invalid component type");
+
             for (std::size_t typeIndex = 0; typeIndex < componentTypes.size(); ++typeIndex)
             {
                 if (componentTypes[typeIndex].id == componentId)
@@ -467,8 +488,10 @@ namespace Engine::ECS::Archetypes
         }
 
         // Returns the entity that moved into the freed slot, if any.
-        std::optional<Entity> RemoveEntity(EntitySlot slot)
+        std::optional<Entity> RemoveEntity(const EntitySlot &slot)
         {
+            assert(ValidSlot(slot) && "invalid entity slot");
+
             Chunk &lastChunk = *chunks.back();
             const std::size_t lastRow = lastChunk.count - 1;
             const bool isLastSlot = slot.chunkIndex == chunks.size() - 1 && slot.row == lastRow;
