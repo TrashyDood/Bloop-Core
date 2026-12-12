@@ -39,19 +39,6 @@ Int32 DemoSceneLayer::OnStart()
 
     BindInput();
     StartLoadingAssets();
-    
-    entityManager.Create(
-        TransformComp{Vec3f{0.f, 0.f, 0.f}, Vec3f::one, Quatf::identity},
-        Mat4f::identity,
-        TextureComp{},
-        MeshComp{},
-        TagComp{"player"});
-
-    entityManager.Create(
-        TransformComp{Vec3f{5.f, 5.f, 5.f}, Vec3f::one, Quatf::LookAt(Vec3f::zero, Vec3f{5.f, 5.f, 5.f}, Vec3f::up)},
-        Mat4f::identity,
-        TagComp{"camera"},
-        CameraComp{0.1f, 100.f, 90.f});
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -145,31 +132,10 @@ Int32 DemoSceneLayer::DrawScene(const Application::Time &time)
     {
         activeShader->Use();
 
-        auto transforms = entityManager.Instances<TransformComp>();
-        auto cameras = entityManager.Instances<CameraComp>();
-        auto cameraEntities = entityManager.Entities<CameraComp>();
-        auto textures = entityManager.Instances<TextureComp>();
-
-        windowHost.RenderViewports(cameras.Count(),
+        windowHost.RenderViewports(1,
             [&](const Graphics::Window::Viewport &viewport)
             {
-                activeShader->SetUniformValue("projectionMatrix", cameras[viewport.index].ProjectionMatrix(viewport.aspectRatio));
-                activeShader->SetUniformValue("viewMatrix", transforms[cameraEntities[viewport.index]].GetLookMatrix());
 
-                entityManager.ForEachInstance<MeshComp>([&](const Engine::ECS::Version1::EntityHandle &entity, MeshComp &meshComp, const Engine::ECS::Version1::Index index)
-                {
-                    const auto &transform = transforms[entity.index];
-                    const auto &mesh = assetManager.GetResourceByName<Graphics::Mesh>(meshComp.meshName);
-                    const auto &texture = assetManager.GetResourceByName<Graphics::Texture2D>(textures[entity.index].textureName);
-
-                    if (!mesh || !texture) return;
-
-                    texture->Bind(GL_TEXTURE0);
-                    activeShader->SetUniformValue("textureSampler", Int32{0});
-
-                    activeShader->SetUniformValue("modelMatrix", transform.GetTransformMatrix());
-                    mesh->Draw();
-                });
             });
     }
 

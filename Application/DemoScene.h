@@ -108,26 +108,6 @@ private:
     void BindInput();
     void StartLoadingAssets();
 
-    using EntityManager = Engine::ECS::Version1::EntityManager<
-        CameraComp,
-        TransformComp,
-        Mat4f,
-        TextureComp,
-        MeshComp,
-        TagComp,
-        PlayerComp>;
-
-    class DemoSceneEntityManager : public EntityManager
-    {
-    public:
-        void UpdateTransformMatrices()
-        {
-
-        }
-    };
-
-    DemoSceneEntityManager entityManager;
-
     Int32 DrawScene(const Application::Time &time);
     Int32 DrawGUI(const Application::Time &time);
     Int32 Update(const Application::Time &time);
