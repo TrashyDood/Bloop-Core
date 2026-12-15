@@ -2,7 +2,7 @@
 #include "Graphics.h"
 #include "Engine.h"
 #include "Application.h"
-#include "DemoScene.h"
+#include "EditorLayer.h"
 
 int main()
 {
@@ -11,7 +11,7 @@ int main()
     using namespace Input;
 
     Application app;
-    app.SetRunningLayer<DemoSceneLayer>();
+    app.SetRunningLayer<Editor::EditorLayer>();
 
     return app.Run();
 }

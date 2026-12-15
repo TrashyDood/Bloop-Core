@@ -63,7 +63,7 @@ void LogHandler::AddLogEntry(LogEntry entry)
     const LogEntry &storedEntry = logEntries.back();
 
     std::ostringstream threadIdStream;
-    threadIdStream << storedEntry.threadId;
+    threadIdStream << storedEntry.threadId; // Seg fault
 
     const std::string threadIdText = threadIdStream.str();
 

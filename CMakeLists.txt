@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(BUILD_ENGINE "Build the engine library" ON)
 option(BUILD_GRAPHICS "Build the graphics library" ON)
 option(BUILD_IMGUI "Build Dear ImGui alongside Graphics" ON)
+option(BUILD_EDITOR "Build the editor library" ON)
 
 # DEPENDENCIES
 include(FetchContent)
@@ -68,11 +69,11 @@ endif()
 
 # TOOLS
 file(GLOB TOOLS_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/Source/Tools/src/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Modules/Tools/src/*.cpp"
 )
 add_library(Tools STATIC ${TOOLS_SOURCES})
 target_include_directories(Tools PUBLIC
-    Source/Tools/include
+    Modules/Tools/include
 )
 target_compile_definitions(Tools PUBLIC LOGGING_ENABLED)
 
@@ -83,11 +84,11 @@ endif()
 
 # SHARED
 file(GLOB SHARED_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/Source/Shared/src/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/Modules/Shared/src/*.cpp"
 )
 add_library(Shared STATIC ${SHARED_SOURCES})
 target_include_directories(Shared PUBLIC
-    Source/Shared/include
+    Modules/Shared/include
 )
 target_link_libraries(Shared PUBLIC Tools glm::glm)
 # /SHARED
@@ -95,10 +96,10 @@ target_link_libraries(Shared PUBLIC Tools glm::glm)
 # ENGINE
 if(BUILD_ENGINE)
     file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/Source/Engine/src/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Modules/Engine/src/*.cpp"
     )
     add_library(Engine STATIC ${ENGINE_SOURCES})
-    target_include_directories(Engine PUBLIC Source/Engine/include)
+    target_include_directories(Engine PUBLIC Modules/Engine/include)
 
     target_link_libraries(Engine PUBLIC Shared tomlplusplus::tomlplusplus)
     target_compile_definitions(Engine PUBLIC
@@ -120,17 +121,17 @@ if(BUILD_GRAPHICS)
     endforeach()
 
     file(GLOB_RECURSE GRAPHICS_SOURCES CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/Source/Graphics/src/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Modules/Graphics/src/*.cpp"
     )
 
     add_library(Graphics STATIC
         ${GRAPHICS_SOURCES}
-        Source/third_party/glad/src/gl.c
+        Modules/third_party/glad/src/gl.c
     )
     target_include_directories(Graphics PUBLIC
-        Source/Graphics/include
-        Source/Graphics/include/Resources
-        Source/third_party/glad/include
+        Modules/Graphics/include
+        Modules/Graphics/include/Resources
+        Modules/third_party/glad/include
     )
     target_include_directories(Graphics PRIVATE "${stb_SOURCE_DIR}")
     target_link_libraries(Graphics PUBLIC
@@ -148,14 +149,6 @@ if(BUILD_GRAPHICS)
 
     if(BUILD_IMGUI)
         target_compile_definitions(Graphics PRIVATE IMGUI_ENABLED)
-        target_include_directories(Graphics PRIVATE
-            ${imgui_SOURCE_DIR}
-            ${imgui_SOURCE_DIR}/backends
-        )
-
-        if(WIN32)
-            target_link_libraries(Graphics PUBLIC psapi)
-        endif()
 
         add_library(ImGui STATIC
             ${imgui_SOURCE_DIR}/imgui.cpp
@@ -169,25 +162,33 @@ if(BUILD_GRAPHICS)
             ${imgui_SOURCE_DIR}
             ${imgui_SOURCE_DIR}/backends
         )
-        target_link_libraries(ImGui PUBLIC Graphics)
+        target_link_libraries(ImGui PUBLIC glfw)
+        target_link_libraries(Graphics PRIVATE ImGui)
         target_link_libraries(imguizmo PUBLIC ImGui)
     endif()
 endif()
 # /GRAPHICS
 
+# EDITOR
+if(BUILD_EDITOR AND BUILD_ENGINE AND BUILD_GRAPHICS AND BUILD_IMGUI)
+    file(GLOB_RECURSE EDITOR_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/Modules/Editor/src/*.cpp"
+    )
+
+    add_library(Editor STATIC ${EDITOR_SOURCES})
+    target_include_directories(Editor PUBLIC Modules/Editor/include)
+    target_link_libraries(Editor PUBLIC Engine Graphics ImGui)
+    target_compile_definitions(Editor PUBLIC EDITOR_ENABLED IMGUI_ENABLED)
+
+endif()
+# /EDITOR
+
 # DEMO
-if(BUILD_ENGINE AND BUILD_GRAPHICS)
+if(TARGET Editor)
     add_executable(EngineDemo
         Application/main.cpp
-        Application/AssetResourceManager.cpp
-        Application/DemoScene.cpp
     )
-    target_link_libraries(EngineDemo PRIVATE Graphics Engine)
-
-    if(BUILD_IMGUI)
-        target_link_libraries(EngineDemo PRIVATE ImGui imguizmo::imguizmo)
-        target_compile_definitions(EngineDemo PRIVATE IMGUI_ENABLED)
-    endif()
+    target_link_libraries(EngineDemo PRIVATE Editor)
 
     if(MINGW)
         target_link_options(EngineDemo PRIVATE -static -static-libgcc -static-libstdc++)

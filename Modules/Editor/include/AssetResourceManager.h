@@ -17,6 +17,9 @@ struct Asset
 
 };
 
+namespace Editor
+{
+
 class AssetResourceManager
 {
     using ResourceIndexMap = std::unordered_map<std::string, std::size_t>;
@@ -93,9 +96,6 @@ public:
     [[nodiscard]] const std::vector<Graphics::Shader> &Shaders() noexcept { return shaders.resources; }
     [[nodiscard]] const std::vector<Graphics::Mesh> &Meshes() noexcept { return meshes.resources; }
     [[nodiscard]] const std::vector<Graphics::Texture2D> &Textures() const noexcept { return textures.resources; }
-    [[nodiscard]] const std::vector<std::string> &MeshNames() const noexcept { return meshes.names; }
-    [[nodiscard]] const std::vector<std::string> &ShaderNames() const noexcept { return shaders.names; }
-    [[nodiscard]] const std::vector<std::string> &TextureNames() const noexcept { return textures.names; }
 
     template <typename TResource>
     void GetResourceIndexByName(Int32 &outIndex, const std::string &name) const
@@ -133,3 +133,5 @@ public:
     // Checks if any pending resource loading tasks are finished, if they are, we initialize and index them.
     void PollPendingResources();
 };
+
+} // namespace Editor

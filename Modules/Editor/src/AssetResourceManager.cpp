@@ -1,5 +1,8 @@
 #include "AssetResourceManager.h"
 
+namespace Editor
+{
+
 void AssetResourceManager::PollPendingResources()
 {
     LOG_SCOPE;
@@ -16,3 +19,5 @@ void AssetResourceManager::PollPendingResources()
     Graphics::PollResourceLoadQueue(textureRegistry.loadQueue, textureRegistry.resources,
         textureRegistry.names, textureRegistry.indexMap, "texture");
 }
+
+} // namespace Editor

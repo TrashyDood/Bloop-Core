@@ -22,7 +22,7 @@ namespace Graphics
     };
 
     // Wrapper class for GLFW window management and input handling.
-    class Window
+    class GraphicsHost
     {
     public:
         struct Viewport
@@ -84,7 +84,10 @@ namespace Graphics
 
         bool InitializeWindow(const Config &config);
 
-        static Window *GetHost(GLFWwindow *window) { return static_cast<Window *>(glfwGetWindowUserPointer(window)); }
+        static GraphicsHost *GetHost(GLFWwindow *window)
+        {
+            return static_cast<GraphicsHost *>(glfwGetWindowUserPointer(window));
+        }
         static void HandleKeyEvent(GLFWwindow *window, int key, int scancode, int action, int modifiers);
         static void HandleMouseButtonEvent(GLFWwindow *window, int button, int action, int modifiers);
         static void HandleCursorPosition(GLFWwindow *window, double x, double y);
@@ -92,11 +95,11 @@ namespace Graphics
         static void HandleFramebufferSize(GLFWwindow *window, int width, int height);
 
     public:
-        Window() = default;
-        Window(const Window &) = delete;
-        Window &operator=(const Window &) = delete;
+        GraphicsHost() = default;
+        GraphicsHost(const GraphicsHost &) = delete;
+        GraphicsHost &operator=(const GraphicsHost &) = delete;
 
-        ~Window() { Shutdown(); }
+        ~GraphicsHost() { Shutdown(); }
 
         [[nodiscard]] bool IsVSyncEnabled() const { return vsyncEnabled; }
         [[nodiscard]] GLFWwindow &GetWindow() const { return *window; }
