@@ -1,4 +1,4 @@
-#include "GraphicsHost.h"
+#include "WindowHost.h"
 #include "GlfwInput.h"
 #include "Graphics.h"
 #include "LogHandler.h"
@@ -20,7 +20,7 @@ namespace
 
 namespace Graphics
 {
-    bool GraphicsHost::InitializeWindow(const Config &config)
+    bool WindowHost::InitializeWindow(const Config &config)
     {
         LOG_SCOPE;
 
@@ -62,7 +62,7 @@ namespace Graphics
         return true;
     }
 
-    void GraphicsHost::Shutdown() noexcept
+    void WindowHost::Shutdown() noexcept
     {
         if (window != nullptr)
         {
@@ -79,7 +79,7 @@ namespace Graphics
         }
     }
 
-    bool GraphicsHost::Initialize(const GraphicsHost::Config &windowConfig, const Graphics::InputCallbacks &callbacks)
+    bool WindowHost::Initialize(const WindowHost::Config &windowConfig, const Graphics::InputCallbacks &callbacks)
     {
         LOG_SCOPE;
 
@@ -104,18 +104,19 @@ namespace Graphics
         return true;
     }
 
-    void GraphicsHost::PresentFrame() const
+    void WindowHost::PresentFrame() const
     {
         LOG_SCOPE;
 
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
         CheckGLErrors();
         glfwSwapBuffers(window);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
 
-    void GraphicsHost::HandleKeyEvent(GLFWwindow *window, int key, int, int action, int)
+    void WindowHost::HandleKeyEvent(GLFWwindow *window, int key, int, int action, int)
     {
-        GraphicsHost *host = GetHost(window);
+        WindowHost *host = GetHost(window);
         if (host == nullptr)
             return;
 
@@ -124,9 +125,9 @@ namespace Graphics
             host->inputCallbacks.onKey(ToSharedKeyCode(key), *translatedAction);
     }
 
-    void GraphicsHost::HandleMouseButtonEvent(GLFWwindow *window, int button, int action, int)
+    void WindowHost::HandleMouseButtonEvent(GLFWwindow *window, int button, int action, int)
     {
-        GraphicsHost *host = GetHost(window);
+        WindowHost *host = GetHost(window);
         if (host == nullptr)
             return;
 
@@ -135,40 +136,65 @@ namespace Graphics
             host->inputCallbacks.onMouseButton(ToSharedMouseButton(button), *translatedAction);
     }
 
-    void GraphicsHost::HandleCursorPosition(GLFWwindow *window, double x, double y)
+    void WindowHost::HandleCursorPosition(GLFWwindow *window, double x, double y)
     {
-        GraphicsHost *host = GetHost(window);
+        WindowHost *host = GetHost(window);
         if (host != nullptr && host->inputCallbacks.onCursorPosition)
             host->inputCallbacks.onCursorPosition(x, y);
     }
 
-    void GraphicsHost::HandleScroll(GLFWwindow *window, double xOffset, double yOffset)
+    void WindowHost::HandleScroll(GLFWwindow *window, double xOffset, double yOffset)
     {
-        GraphicsHost *host = GetHost(window);
+        WindowHost *host = GetHost(window);
         if (host != nullptr && host->inputCallbacks.onScroll)
             host->inputCallbacks.onScroll(xOffset, yOffset);
     }
 
-    void GraphicsHost::HandleFramebufferSize(GLFWwindow *, int width, int height)
+    void WindowHost::HandleFramebufferSize(GLFWwindow *, int width, int height)
     {
         glViewport(0, 0, width, height);
     }
 
-    float GraphicsHost::GetWindowAspectRatio() const
+    float WindowHost::GetWindowAspectRatio() const
     {
-        int width = 0, height = 0;
-        glfwGetFramebufferSize(&GetWindow(), &width, &height);
-        return static_cast<float>(glm::max(width, 1)) / static_cast<float>(glm::max(height, 1));
+        const Vec2i size = GetSize();
+        return static_cast<float>(glm::max(size.x, 1)) / static_cast<float>(glm::max(size.y, 1));
     }
 
-    bool GraphicsHost::GetFrameBufferSize(Int32 &outWidth, Int32 &outHeight)
+    bool WindowHost::Bind() const
     {
-        glfwGetFramebufferSize(&GetWindow(), &outWidth, &outHeight);
+        const Vec2i size = GetSize();
+        if (!IsInitialized() || size.x <= 0 || size.y <= 0)
+            return false;
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, size.x, size.y);
+        return true;
+    }
+
+    Vec2i WindowHost::GetSize() const
+    {
+        if (!window)
+            return {};
+
+        Int32 width = 0, height = 0;
+        glfwGetFramebufferSize(window, &width, &height);
+        return {width, height};
+    }
+
+    bool WindowHost::GetFrameBufferSize(Int32 &outWidth, Int32 &outHeight) const
+    {
+        const Vec2i size = GetSize();
+        outWidth = size.x;
+        outHeight = size.y;
         return outWidth > 0 && outHeight > 0;
     }
 
-    bool GraphicsHost::RenderViewport(const UInt16 index, const UInt16 count, const ViewportCallback &callback, const ViewportSplitRule &splitRule)
+    bool WindowHost::RenderViewport(const UInt16 index, const UInt16 count, const ViewportCallback &callback, const ViewportSplitRule &splitRule)
     {
+        if (!Bind())
+            return false;
+
         Int32 bufferWidth = 0, bufferHeight = 0;
         if (!GetFrameBufferSize(bufferWidth, bufferHeight))
             return false;
@@ -187,7 +213,7 @@ namespace Graphics
         return true;
     }
 
-    bool GraphicsHost::RenderViewports(const UInt16 count, const ViewportCallback &callback, const ViewportSplitRule &splitRule)
+    bool WindowHost::RenderViewports(const UInt16 count, const ViewportCallback &callback, const ViewportSplitRule &splitRule)
     {
         if (count < 1 || !splitRule || !callback)
             return false;
@@ -198,7 +224,7 @@ namespace Graphics
         return true;
     }
 
-    void GraphicsHost::SetVSyncEnabled(const bool enabled)
+    void WindowHost::SetVSyncEnabled(const bool enabled)
     {
         vsyncEnabled = enabled;
         if (window != nullptr)
