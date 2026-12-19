@@ -6,9 +6,9 @@ namespace Graphics
 {
     class FramebufferRenderTarget final : public RenderTarget
     {
-        ResourceHandle framebuffer = 0;
-        ResourceHandle colorTexture = 0;
-        ResourceHandle depthStencil = 0;
+        GenericResourceHandle framebuffer = 0;
+        GenericResourceHandle colorTexture = 0;
+        GenericResourceHandle depthStencil = 0;
         Int32 width = 0;
         Int32 height = 0;
 
@@ -24,6 +24,6 @@ namespace Graphics
 
         [[nodiscard]] bool Bind() const override;
         [[nodiscard]] Vec2i GetSize() const override { return {width, height}; }
-        [[nodiscard]] std::optional<ResourceHandle> GetColorTexture() const noexcept override;
+        [[nodiscard]] std::optional<GenericResourceHandle> GetColorTexture() const noexcept override;
     };
 }

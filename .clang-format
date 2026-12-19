@@ -1,5 +1,5 @@
 BasedOnStyle: LLVM
-ColumnLimit: 120
+ColumnLimit: 140
 IndentWidth: 4
 AccessModifierOffset: -4
 ContinuationIndentWidth: 4
@@ -8,5 +8,5 @@ BinPackParameters: true
 BreakBeforeBraces: Allman
 NamespaceIndentation: All
 AllowShortFunctionsOnASingleLine: None
-AllowShortIfStatementsOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
 BreakTemplateDeclarations: Yes

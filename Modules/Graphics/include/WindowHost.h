@@ -28,16 +28,14 @@ namespace Graphics
     public:
         struct Viewport
         {
-            const UInt16 index;
-            const UInt16 count;
+            const UInt16 index, count;
             const Box2i rect;
             const float aspectRatio;
         };
 
         struct Config
         {
-            Int32 width = 800;
-            Int32 height = 600;
+            Int32 width = 800, height = 600;
             const char *title = "Window";
             bool vsyncEnabled = true;
         };
@@ -47,9 +45,9 @@ namespace Graphics
         using ViewportSplitRule = std::function<Box2i(UInt32, UInt32, UInt16, UInt16)>;
 
         GLFWwindow *window = nullptr;
+        Config windowConfig;
         InputCallbacks inputCallbacks;
-        bool glfwInitialized = false,
-            vsyncEnabled = true;
+        bool glfwInitialized = false;
 
         static constexpr auto DefaultSplitRule = [](UInt32 width, UInt32 height, UInt16 index, UInt16 viewportCount)
         {
@@ -83,7 +81,7 @@ namespace Graphics
             return rect;
         };
 
-        bool InitializeWindow(const Config &config);
+        bool InitializeGlfw(const Config &config);
 
         static WindowHost *GetHost(GLFWwindow *window) { return static_cast<WindowHost*>(glfwGetWindowUserPointer(window)); }
         static void HandleKeyEvent(GLFWwindow *window, int key, int scancode, int action, int modifiers);
@@ -99,7 +97,7 @@ namespace Graphics
 
         ~WindowHost() override { Shutdown(); }
 
-        [[nodiscard]] bool IsVSyncEnabled() const { return vsyncEnabled; }
+        [[nodiscard]] bool IsVSyncEnabled() const { return windowConfig.vsyncEnabled; }
         [[nodiscard]] GLFWwindow &GetWindow() const { return *window; }
         [[nodiscard]] bool IsInitialized() const { return glfwInitialized && window; }
         [[nodiscard]] bool IsWindowFocused() const { return window && glfwGetWindowAttrib(window, GLFW_FOCUSED) == GLFW_TRUE; }
@@ -108,7 +106,7 @@ namespace Graphics
 
         [[nodiscard]] bool Bind() const override;
         [[nodiscard]] Vec2i GetSize() const override;
-        [[nodiscard]] std::optional<ResourceHandle> GetColorTexture() const noexcept override { return std::nullopt; }
+        [[nodiscard]] std::optional<GenericResourceHandle> GetColorTexture() const noexcept override { return std::nullopt; }
 
         bool GetFrameBufferSize(Int32 &outWidth, Int32 &outHeight) const;
 

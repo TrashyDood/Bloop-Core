@@ -1,4 +1,4 @@
-#version 330 core
+#version 430 core
 
 in vec4 fragment_color;
 in vec3 fragment_normal;
@@ -6,10 +6,10 @@ in vec2 fragment_uv;
 
 out vec4 output_color;
 
-uniform vec3 light_direction = vec3(-0.4, 0.8, 0.6);
-uniform vec3 light_color = vec3(0.996, 0.906, 0.784);
-uniform vec3 ambient_color = vec3(0.025, 0.025, 0.025);
-uniform sampler2D textureSampler;
+layout(location = 12) uniform vec3 light_direction = vec3(-0.4, 0.8, 0.6);
+layout(location = 13) uniform vec3 light_color = vec3(0.996, 0.906, 0.784);
+layout(location = 14) uniform vec3 ambient_color = vec3(0.025, 0.025, 0.025);
+layout(location = 15) uniform sampler2D textureSampler;
 
 void main()
 {

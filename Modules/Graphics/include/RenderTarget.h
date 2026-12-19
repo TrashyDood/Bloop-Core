@@ -13,6 +13,6 @@ namespace Graphics
 
         [[nodiscard]] virtual bool Bind() const = 0;
         [[nodiscard]] virtual Vec2i GetSize() const = 0;
-        [[nodiscard]] virtual std::optional<ResourceHandle> GetColorTexture() const noexcept = 0;
+        [[nodiscard]] virtual std::optional<GenericResourceHandle> GetColorTexture() const noexcept = 0;
     };
 }

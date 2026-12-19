@@ -1,8 +1,5 @@
-#pragma once
-
 #ifndef ENGINE_VECTOR
 #define ENGINE_VECTOR
-#endif
 
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -56,3 +53,4 @@ namespace glm
     template <length_t N, typename T, qualifier Q>
     T length(const Vector<N, T, Q> &v) { return glm::length(static_cast<const glm::vec<N, T, Q> &>(v)); }
 }
+#endif

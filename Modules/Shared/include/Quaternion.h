@@ -1,8 +1,5 @@
-#pragma once
-
 #ifndef ENGINE_QUATERNION
 #define ENGINE_QUATERNION
-#endif
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -41,3 +38,4 @@ struct Quaternion : public glm::qua<T, Q>
         return LookRotation(to - from, up);
     }
 };
+#endif

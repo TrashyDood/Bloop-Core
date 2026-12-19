@@ -23,6 +23,7 @@ bool Graphics::FramebufferRenderTarget::Resize(const Int32 newWidth, const Int32
     GLint maxRenderbufferSize = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxRenderbufferSize);
+
     if (newWidth > maxTextureSize || newHeight > maxTextureSize ||
         newWidth > maxRenderbufferSize || newHeight > maxRenderbufferSize)
     {
@@ -39,16 +40,16 @@ bool Graphics::FramebufferRenderTarget::Resize(const Int32 newWidth, const Int32
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
     glGetIntegerv(GL_RENDERBUFFER_BINDING, &previousRenderbuffer);
 
-    ResourceHandle newFramebuffer = 0;
-    ResourceHandle newColorTexture = 0;
-    ResourceHandle newDepthStencil = 0;
+    GenericResourceHandle newFramebuffer = 0;
+    GenericResourceHandle newColorTexture = 0;
+    GenericResourceHandle newDepthStencil = 0;
     glGenFramebuffers(1, &newFramebuffer);
     glGenTextures(1, &newColorTexture);
     glGenRenderbuffers(1, &newDepthStencil);
 
     GLenum framebufferStatus = 0;
-    const bool resourcesAllocated =
-        newFramebuffer != 0 && newColorTexture != 0 && newDepthStencil != 0;
+    const bool resourcesAllocated = newFramebuffer != 0 && newColorTexture != 0 && newDepthStencil != 0;
+
     if (resourcesAllocated)
     {
         glBindFramebuffer(GL_FRAMEBUFFER, newFramebuffer);
@@ -74,64 +75,53 @@ bool Graphics::FramebufferRenderTarget::Resize(const Int32 newWidth, const Int32
 
     if (!resourcesAllocated || framebufferStatus != GL_FRAMEBUFFER_COMPLETE)
     {
-        if (newDepthStencil != 0)
-            glDeleteRenderbuffers(1, &newDepthStencil);
-        if (newColorTexture != 0)
-            glDeleteTextures(1, &newColorTexture);
-        if (newFramebuffer != 0)
-            glDeleteFramebuffers(1, &newFramebuffer);
+        if (newDepthStencil != 0) glDeleteRenderbuffers(1, &newDepthStencil);
+        if (newColorTexture != 0) glDeleteTextures(1, &newColorTexture);
+        if (newFramebuffer != 0) glDeleteFramebuffers(1, &newFramebuffer);
 
         if (!resourcesAllocated)
             LOG_ERROR("Failed to allocate framebuffer render target resources.\n");
         else
             LOG_ERROR("Framebuffer render target is incomplete (status 0x%X).\n",
-                static_cast<unsigned int>(framebufferStatus));
+                static_cast<Int32>(framebufferStatus));
         return false;
     }
 
-    const bool wasBound = framebuffer != 0 &&
-        static_cast<ResourceHandle>(previousFramebuffer) == framebuffer;
-    const bool colorTextureWasBound = colorTexture != 0 &&
-        static_cast<ResourceHandle>(previousTexture) == colorTexture;
-    const bool depthStencilWasBound = depthStencil != 0 &&
-        static_cast<ResourceHandle>(previousRenderbuffer) == depthStencil;
-    const ResourceHandle oldFramebuffer = framebuffer;
-    const ResourceHandle oldColorTexture = colorTexture;
-    const ResourceHandle oldDepthStencil = depthStencil;
+    const bool wasBound = framebuffer != 0 && static_cast<GenericResourceHandle>(previousFramebuffer) == framebuffer;
+    const bool colorTextureWasBound = colorTexture != 0 && static_cast<GenericResourceHandle>(previousTexture) == colorTexture;
+    const bool depthStencilWasBound = depthStencil != 0 && static_cast<GenericResourceHandle>(previousRenderbuffer) == depthStencil;
+
+    const GenericResourceHandle oldFramebuffer = framebuffer;
+    const GenericResourceHandle oldColorTexture = colorTexture;
+    const GenericResourceHandle oldDepthStencil = depthStencil;
+
     framebuffer = newFramebuffer;
     colorTexture = newColorTexture;
     depthStencil = newDepthStencil;
     width = newWidth;
     height = newHeight;
 
-    if (oldDepthStencil != 0)
-        glDeleteRenderbuffers(1, &oldDepthStencil);
-    if (oldColorTexture != 0)
-        glDeleteTextures(1, &oldColorTexture);
-    if (oldFramebuffer != 0)
-        glDeleteFramebuffers(1, &oldFramebuffer);
+    if (oldDepthStencil != 0) glDeleteRenderbuffers(1, &oldDepthStencil);
+    if (oldColorTexture != 0) glDeleteTextures(1, &oldColorTexture);
+    if (oldFramebuffer != 0) glDeleteFramebuffers(1, &oldFramebuffer);
 
     if (wasBound)
     {
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glViewport(0, 0, width, height);
     }
-    if (colorTextureWasBound)
-        glBindTexture(GL_TEXTURE_2D, colorTexture);
-    if (depthStencilWasBound)
-        glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
+
+    if (colorTextureWasBound) glBindTexture(GL_TEXTURE_2D, colorTexture);
+    if (depthStencilWasBound) glBindRenderbuffer(GL_RENDERBUFFER, depthStencil);
 
     return true;
 }
 
 void Graphics::FramebufferRenderTarget::Shutdown() noexcept
 {
-    if (depthStencil != 0)
-        glDeleteRenderbuffers(1, &depthStencil);
-    if (colorTexture != 0)
-        glDeleteTextures(1, &colorTexture);
-    if (framebuffer != 0)
-        glDeleteFramebuffers(1, &framebuffer);
+    if (depthStencil != 0) glDeleteRenderbuffers(1, &depthStencil);
+    if (colorTexture != 0) glDeleteTextures(1, &colorTexture);
+    if (framebuffer != 0) glDeleteFramebuffers(1, &framebuffer);
 
     framebuffer = 0;
     colorTexture = 0;
@@ -150,7 +140,7 @@ bool Graphics::FramebufferRenderTarget::Bind() const
     return true;
 }
 
-std::optional<Graphics::ResourceHandle> Graphics::FramebufferRenderTarget::GetColorTexture() const noexcept
+std::optional<Graphics::GenericResourceHandle> Graphics::FramebufferRenderTarget::GetColorTexture() const noexcept
 {
     if (colorTexture == 0)
         return std::nullopt;

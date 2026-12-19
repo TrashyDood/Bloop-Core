@@ -20,7 +20,7 @@ namespace
 
 namespace Graphics
 {
-    bool WindowHost::InitializeWindow(const Config &config)
+    bool WindowHost::InitializeGlfw(const Config &config)
     {
         LOG_SCOPE;
 
@@ -29,13 +29,16 @@ namespace Graphics
             LogGlfwError("glfwInit");
             return false;
         }
+
         glfwInitialized = true;
 
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-        window = glfwCreateWindow(config.width, config.height, config.title, nullptr, nullptr);
+        windowConfig = config;
+        window = glfwCreateWindow(windowConfig.width, windowConfig.height, windowConfig.title, nullptr, nullptr);
+
         if (window == nullptr)
         {
             LogGlfwError("glfwCreateWindow");
@@ -90,17 +93,18 @@ namespace Graphics
         }
 
         inputCallbacks = callbacks;
-        vsyncEnabled = windowConfig.vsyncEnabled;
-        if (!InitializeWindow(windowConfig))
+        WindowHost::windowConfig = windowConfig;
+        
+        if (!InitializeGlfw(windowConfig))
         {
             Shutdown();
             return false;
         }
 
-        SetVSyncEnabled(vsyncEnabled);
+        SetVSyncEnabled(windowConfig.vsyncEnabled);
         glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
         LOG_INFO("Initialized GLFW window (%d x %d, VSync %s).\n",
-            windowConfig.width, windowConfig.height, vsyncEnabled ? "on" : "off");
+            windowConfig.width, windowConfig.height, windowConfig.vsyncEnabled ? "on" : "off");
         return true;
     }
 
@@ -226,8 +230,8 @@ namespace Graphics
 
     void WindowHost::SetVSyncEnabled(const bool enabled)
     {
-        vsyncEnabled = enabled;
+        windowConfig.vsyncEnabled = enabled;
         if (window != nullptr)
-            glfwSwapInterval(vsyncEnabled ? 1 : 0);
+            glfwSwapInterval(windowConfig.vsyncEnabled ? 1 : 0);
     }
 }

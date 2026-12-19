@@ -1,13 +1,13 @@
-#version 330 core
+#version 430 core
 
-in vec3 vertex_position;
-in vec3 vertex_normal;
-in vec2 vertex_uv;
-in vec4 vertex_color;
+layout(location = 0) in vec3 vertex_position;
+layout(location = 1) in vec3 vertex_normal;
+layout(location = 2) in vec2 vertex_uv;
+layout(location = 3) in vec4 vertex_color;
 
-uniform mat4 modelMatrix;
-uniform mat4 viewMatrix;
-uniform mat4 projectionMatrix;
+layout(location = 0) uniform mat4 modelMatrix;
+layout(location = 4) uniform mat4 viewMatrix;
+layout(location = 8) uniform mat4 projectionMatrix;
 
 out vec4 fragment_color;
 out vec3 fragment_normal;
